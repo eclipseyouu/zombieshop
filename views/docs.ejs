@@ -1,0 +1,28 @@
+<%- include('partials/top') %>
+
+<section class="page-hero page-hero-sm">
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="Хлебные крошки">
+      <a href="/">Главная</a><span aria-hidden="true">/</span><span aria-current="page">Документация</span>
+    </nav>
+    <h1>Документация проекта</h1>
+    <p class="page-lead">Всё, что нужно знать о магазине и его платёжном модуле: архитектура, интеграция со шлюзом, протокол тестирования, отчёт об отладке и дизайн-система.</p>
+  </div>
+</section>
+
+<section class="docs-section">
+  <div class="container">
+    <div class="docs-grid">
+      <% docs.forEach(function (doc) { %>
+        <a class="doc-card <%= doc.available ? '' : 'is-pending' %>" href="/docs/<%= doc.slug %>" data-reveal>
+          <span class="doc-tag"><%= doc.available ? 'Готово' : 'Скоро' %></span>
+          <h2><%= doc.title %></h2>
+          <p><%= doc.summary %></p>
+          <span class="doc-open">Открыть документ →</span>
+        </a>
+      <% }); %>
+    </div>
+  </div>
+</section>
+
+<%- include('partials/bottom') %>

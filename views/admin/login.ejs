@@ -1,0 +1,20 @@
+<%- include('../partials/head', { title: 'Вход в админку', description: 'Панель администратора ZombieShop', bodyClass: 'admin-login-page' }) %>
+<div class="admin-login-wrap">
+  <form class="admin-login-card" action="/admin/login" method="post">
+    <img src="/img/logo.png" alt="" width="88" height="88">
+    <span class="eyebrow eyebrow-sm">Панель управления</span>
+    <h1>Админка ZombieShop</h1>
+    <p class="muted">Введите пароль администратора (переменная окружения <code>ADMIN_PASSWORD</code>).</p>
+    <% if (error) { %><div class="alert alert-error" role="alert"><%= error %></div><% } %>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="next" value="<%= next %>">
+    <div class="field">
+      <label for="adminPassword">Пароль</label>
+      <input id="adminPassword" type="password" name="password" required autofocus autocomplete="current-password" placeholder="••••••••">
+    </div>
+    <button class="btn btn-primary btn-lg btn-block" type="submit">Войти в админку</button>
+    <a class="btn btn-ghost btn-block" href="/">← Вернуться в магазин</a>
+  </form>
+</div>
+</body>
+</html>

@@ -1,0 +1,8 @@
+</main>
+<%- include('footer') %>
+<%- include('chat-widget') %>
+<script src="/js/app.js" defer></script>
+<script src="/js/chat.js" defer></script>
+<% if (typeof pageScripts !== 'undefined') { %><% pageScripts.forEach(function (src) { %><script src="<%= src %>" defer></script><% }) %><% } %>
+</body>
+</html>

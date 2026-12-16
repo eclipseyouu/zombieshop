@@ -1,0 +1,117 @@
+<%- include('../partials/admin-top') %>
+
+<div class="admin-head">
+  <div>
+    <h1>Обзор</h1>
+    <p class="muted">Сводка по магазину и платёжному модулю. Провайдер: <strong><%= provider %></strong>.</p>
+  </div>
+  <div class="admin-head-actions">
+    <a class="btn btn-outline btn-sm" href="/admin/webhooks">Журнал вебхуков</a>
+    <a class="btn btn-primary btn-sm" href="/admin/orders">Все заказы</a>
+  </div>
+</div>
+
+<div class="stat-grid">
+  <div class="stat-card stat-accent">
+    <span class="stat-label">Выручка (оплаченные)</span>
+    <strong class="stat-value"><%= fmt.price(stats.revenue) %></strong>
+    <span class="stat-note"><%= stats.paidOrders %> <%= fmt.plural(stats.paidOrders, 'заказ', 'заказа', 'заказов') %> · возвращено <%= fmt.price(stats.refunded) %></span>
+  </div>
+  <div class="stat-card">
+    <span class="stat-label">Всего заказов</span>
+    <strong class="stat-value"><%= stats.ordersTotal %></strong>
+    <span class="stat-note">ожидают оплаты: <%= stats.awaiting %> · не прошли: <%= stats.failed %></span>
+  </div>
+  <a class="stat-card <%= stats.returnsPending > 0 ? 'stat-warn' : '' %>" href="/admin/returns?status=pending">
+    <span class="stat-label">Возвраты на рассмотрении</span>
+    <strong class="stat-value"><%= stats.returnsPending %></strong>
+    <span class="stat-note">одобрение запускает возврат через шлюз</span>
+  </a>
+  <a class="stat-card <%= stats.chatUnread > 0 ? 'stat-warn' : '' %>" href="/admin/chats">
+    <span class="stat-label">Непрочитанные в чате</span>
+    <strong class="stat-value"><%= stats.chatUnread %></strong>
+    <span class="stat-note">сообщений от покупателей</span>
+  </a>
+</div>
+
+<div class="admin-grid">
+  <section class="card admin-card-wide">
+    <div class="card-head">
+      <h2>Последние заказы</h2>
+      <a class="link-more" href="/admin/orders">Все заказы →</a>
+    </div>
+    <% if (recentOrders.length === 0) { %>
+      <p class="muted">Заказов пока нет.</p>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Заказ</th><th>Клиент</th><th>Создан</th><th>Сумма</th><th>Статус</th></tr></thead>
+          <tbody>
+            <% recentOrders.forEach(function (o) { const ol = ORDER_STATUS_LABELS[o.status] || { label: o.status, tone: 'muted' }; %>
+              <tr>
+                <td><a href="/admin/orders/<%= o.id %>"><code><%= o.public_id %></code></a></td>
+                <td><%= o.customer_email %></td>
+                <td><%= fmt.date(o.created_at) %></td>
+                <td><%= fmt.price(o.total_kopecks) %></td>
+                <td><span class="status-badge tone-<%= ol.tone %>"><%= ol.label %></span></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Последние вебхуки</h2>
+      <a class="link-more" href="/admin/webhooks">Журнал →</a>
+    </div>
+    <% if (recentEvents.length === 0) { %>
+      <p class="muted">Вебхуки ещё не приходили. Оформите и оплачьте тестовый заказ — события появятся здесь.</p>
+    <% } else { %>
+      <ul class="event-mini-list">
+        <% recentEvents.forEach(function (e) { %>
+          <li>
+            <span class="status-badge tone-<%= e.status === 'processed' ? 'ok' : e.status === 'rejected' ? 'bad' : 'muted' %>"><%= e.status %></span>
+            <div>
+              <strong><%= e.type || '—' %></strong>
+              <span class="muted"><%= e.result || e.error || '' %></span>
+            </div>
+            <span class="muted event-time"><%= fmt.date(e.received_at) %></span>
+          </li>
+        <% }); %>
+      </ul>
+    <% } %>
+    <p class="muted small">Всего событий: <%= stats.webhooksTotal %> · отклонено подписью: <%= stats.webhooksRejected %> · дублей: <%= stats.duplicates %></p>
+  </section>
+
+  <section class="card admin-card-wide">
+    <div class="card-head">
+      <h2>Свежие заявки на возврат</h2>
+      <a class="link-more" href="/admin/returns">Все возвраты →</a>
+    </div>
+    <% if (recentReturns.length === 0) { %>
+      <p class="muted">Заявок на возврат нет.</p>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Заказ</th><th>Клиент</th><th>Причина</th><th>Статус</th><th>Создана</th></tr></thead>
+          <tbody>
+            <% recentReturns.forEach(function (rr) { const rl = RETURN_STATUS_LABELS[rr.status] || { label: rr.status, tone: 'muted' }; %>
+              <tr>
+                <td><a href="/admin/orders/<%= rr.order_id %>"><code><%= rr.order_public_id %></code></a></td>
+                <td><%= rr.display_email || rr.customer_email %></td>
+                <td><%= rr.reason %></td>
+                <td><span class="status-badge tone-<%= rl.tone %>"><%= rl.label %></span></td>
+                <td><%= fmt.date(rr.created_at) %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+</div>
+
+<%- include('../partials/admin-bottom') %>

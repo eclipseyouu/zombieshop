@@ -1,0 +1,236 @@
+<%
+  const prices = product.variants.map(function (v) { return v.price_kopecks; });
+  const lowPrice = Math.min.apply(null, prices);
+  const highPrice = Math.max.apply(null, prices);
+  const productLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.title,
+    description: product.description,
+    image: baseUrl + product.cover,
+    sku: product.slug,
+    category: product.category_name,
+    brand: { '@type': 'Brand', name: 'ZombieShop' },
+    offers: {
+      '@type': 'AggregateOffer',
+      priceCurrency: 'RUB',
+      lowPrice: (lowPrice / 100).toFixed(2),
+      highPrice: (highPrice / 100).toFixed(2),
+      offerCount: product.variants.length,
+      availability: 'https://schema.org/InStock',
+      url: baseUrl + '/product/' + product.slug,
+    },
+  };
+  if (rating.count > 0) {
+    productLd.aggregateRating = { '@type': 'AggregateRating', ratingValue: rating.average, reviewCount: rating.count, bestRating: 5, worstRating: 1 };
+  }
+  Object.assign(locals, { jsonLd: productLd });
+  const backUrl = '/product/' + product.slug;
+  const isFav = favIds.has(Number(product.id));
+  const firstVariant = product.variants[0];
+  const maxDist = Math.max.apply(null, Object.values(rating.distribution).concat([1]));
+%>
+<%- include('partials/top') %>
+
+<section class="product-page">
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="Хлебные крошки">
+      <a href="/">Главная</a><span aria-hidden="true">/</span>
+      <a href="/catalog">Каталог</a><span aria-hidden="true">/</span>
+      <a href="/catalog?category=<%= product.category_slug %>"><%= product.category_name %></a><span aria-hidden="true">/</span>
+      <span aria-current="page"><%= product.title %></span>
+    </nav>
+
+    <div class="product-hero">
+      <div class="product-gallery" data-reveal>
+        <div class="product-cover-lg">
+          <img src="<%= product.cover %>" alt="<%= product.title %>" width="800" height="480">
+          <div class="product-badges">
+            <% if (product.badge) { %><span class="badge badge-accent"><%= BADGE_LABELS[product.badge] || product.badge %></span><% } %>
+            <% if (firstVariant.old_price_kopecks && firstVariant.old_price_kopecks > firstVariant.price_kopecks) { %><span class="badge badge-sale">−<%= fmt.discount(firstVariant.price_kopecks, firstVariant.old_price_kopecks) %>%</span><% } %>
+          </div>
+        </div>
+        <ul class="trust-list">
+          <li><span aria-hidden="true">⚡</span> Код приходит сразу после подтверждения оплаты</li>
+          <li><span aria-hidden="true">🛡</span> Оплата на стороне шлюза — данные карты не хранятся в магазине</li>
+          <li><span aria-hidden="true">↩</span> Возврат по заявке из личного кабинета</li>
+        </ul>
+      </div>
+
+      <div class="product-info" data-reveal>
+        <div class="product-meta">
+          <span class="chip chip-cat"><%= product.category_name %></span>
+          <a class="rating rating-link" href="#reviews" aria-label="Отзывы: <%= rating.count %>">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7L12 17.5l-6 3.3 1.3-6.7-5-4.6 6.8-.8L12 2.5z" fill="currentColor"/></svg>
+            <%= rating.count ? rating.average.toFixed(1).replace('.', ',') : 'Пока нет оценок' %>
+            <% if (rating.count) { %><small>(<%= rating.count %>)</small><% } %>
+          </a>
+        </div>
+        <h1><%= product.title %></h1>
+        <p class="product-lead"><%= product.tagline %></p>
+        <p class="product-desc"><%= product.description %></p>
+
+        <form class="buy-form" action="/cart/add" method="post" data-buy-form>
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="slug" value="<%= product.slug %>">
+          <input type="hidden" name="back" value="<%= backUrl %>">
+
+          <fieldset class="variant-list">
+            <legend>Выберите тариф</legend>
+            <% product.variants.forEach(function (variant, index) { %>
+              <label class="variant-card" data-variant data-price-now="<%= fmt.price(variant.price_kopecks) %>" data-price-old="<%= variant.old_price_kopecks && variant.old_price_kopecks > variant.price_kopecks ? fmt.price(variant.old_price_kopecks) : '' %>">
+                <input type="radio" name="variantId" value="<%= variant.id %>" data-variant-input <%= index === 0 ? 'checked' : '' %> required>
+                <span class="variant-radio" aria-hidden="true"></span>
+                <span class="variant-main">
+                  <strong class="variant-label"><%= variant.label %></strong>
+                  <% if (variant.stock < 10) { %><span class="variant-stock">осталось <%= variant.stock %> шт.</span><% } %>
+                </span>
+                <span class="variant-price">
+                  <span class="price-now"><%= fmt.price(variant.price_kopecks) %></span>
+                  <% if (variant.old_price_kopecks && variant.old_price_kopecks > variant.price_kopecks) { %>
+                    <span class="price-old"><%= fmt.price(variant.old_price_kopecks) %></span>
+                  <% } %>
+                </span>
+              </label>
+            <% }); %>
+          </fieldset>
+
+          <div class="buy-bar">
+            <div class="qty-stepper" data-qty>
+              <button type="button" class="qty-btn" data-qty-step="-1" aria-label="Уменьшить количество">−</button>
+              <label class="sr-only" for="buyQty">Количество</label>
+              <input id="buyQty" type="number" name="qty" value="1" min="1" max="10" inputmode="numeric">
+              <button type="button" class="qty-btn" data-qty-step="1" aria-label="Увеличить количество">+</button>
+            </div>
+            <button class="btn btn-primary btn-lg btn-grow" type="submit">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 8V7a5 5 0 0 1 10 0v1h3l-1 12.5a1.5 1.5 0 0 1-1.5 1.4h-11A1.5 1.5 0 0 1 5 20.5L4 8h3zm2 0h6V7a3 3 0 0 0-6 0v1z" fill="currentColor"/></svg>
+              В корзину · <span data-buy-price><%= fmt.price(firstVariant.price_kopecks) %></span>
+            </button>
+          </div>
+        </form>
+
+        <div class="product-extra-actions">
+          <form action="/favorites/toggle" method="post" class="fav-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="productId" value="<%= product.id %>">
+            <input type="hidden" name="back" value="<%= backUrl %>">
+            <button type="submit" class="btn btn-outline <%= isFav ? 'is-active' : '' %>" aria-pressed="<%= isFav ? 'true' : 'false' %>">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20.3l-1.45-1.32C5.4 14.36 2 11.28 2 7.5 2 4.42 4.42 2 7.5 2c1.74 0 3.41.81 4.5 2.09C13.09 2.81 14.76 2 16.5 2 19.58 2 22 4.42 22 7.5c0 3.78-3.4 6.86-8.55 11.48L12 20.3z" fill="currentColor"/></svg>
+              <%= isFav ? 'В избранном' : 'В избранное' %>
+            </button>
+          </form>
+          <button class="btn btn-ghost" type="button" data-chat-open>Спросить в чате</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="product-details">
+      <section class="detail-card" data-reveal>
+        <h2>Что вы получите</h2>
+        <ul class="check-list">
+          <% product.whatYouGet.forEach(function (line) { %>
+            <li><span class="check-ico" aria-hidden="true">✓</span><%= line %></li>
+          <% }); %>
+        </ul>
+      </section>
+      <section class="detail-card" data-reveal>
+        <h2>Как активировать</h2>
+        <ol class="numbered-list">
+          <% product.howToGet.forEach(function (line) { %>
+            <li><%= line %></li>
+          <% }); %>
+        </ol>
+        <p class="detail-note">Коды цифровые: после оплаты они появятся на странице заказа и продублируются в личном кабинете.</p>
+      </section>
+    </div>
+
+    <section class="reviews-section" id="reviews" aria-labelledby="reviewsTitle">
+      <div class="section-head">
+        <h2 id="reviewsTitle">Отзывы покупателей</h2>
+      </div>
+      <div class="reviews-layout">
+        <aside class="rating-summary" data-reveal>
+          <div class="rating-big"><%= rating.count ? rating.average.toFixed(1).replace('.', ',') : '—' %></div>
+          <div class="stars" aria-hidden="true">
+            <% for (let s = 1; s <= 5; s++) { %><span class="<%= s <= Math.round(rating.average) ? 'star-on' : '' %>">★</span><% } %>
+          </div>
+          <p class="rating-count"><%= rating.count %> <%= fmt.plural(rating.count, 'отзыв', 'отзыва', 'отзывов') %></p>
+          <div class="rating-bars">
+            <% for (let s = 5; s >= 1; s--) { const c = rating.distribution[s] || 0; %>
+              <div class="rating-bar-row">
+                <span><%= s %> ★</span>
+                <div class="rating-bar"><div style="width: <%= Math.round(c / maxDist * 100) %>%"></div></div>
+                <span class="rating-bar-num"><%= c %></span>
+              </div>
+            <% } %>
+          </div>
+        </aside>
+
+        <div class="reviews-main">
+          <% if (canReview && reviewableOrder) { %>
+            <form class="review-form" action="/product/<%= product.slug %>/review" method="post" data-reveal>
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <h3>Оставить отзыв</h3>
+              <p class="muted">Вы покупали этот товар — расскажите, как всё прошло.</p>
+              <fieldset class="star-input">
+                <legend>Оценка</legend>
+                <% [5, 4, 3, 2, 1].forEach(function (value) { %>
+                  <input type="radio" id="star<%= value %>" name="rating" value="<%= value %>" <%= value === 5 ? 'checked' : '' %> required>
+                  <label for="star<%= value %>" title="<%= value %> из 5">★<span class="sr-only"><%= value %> из 5</span></label>
+                <% }); %>
+              </fieldset>
+              <div class="field">
+                <label for="reviewText">Текст отзыва</label>
+                <textarea id="reviewText" name="text" rows="4" minlength="3" maxlength="1000" required placeholder="Что понравилось, как быстро пришёл код, как активировали…"></textarea>
+              </div>
+              <button class="btn btn-primary" type="submit">Опубликовать отзыв</button>
+            </form>
+          <% } else if (!currentUser) { %>
+            <div class="review-prompt">
+              <p>Отзывы могут оставлять только покупатели. <a href="/login?next=<%= encodeURIComponent(backUrl) %>">Войдите в аккаунт</a>, чтобы оставить отзыв после покупки.</p>
+            </div>
+          <% } else if (rating.count > 0) { %>
+            <div class="review-prompt"><p>Отзыв можно оставить после покупки этого товара. Спасибо, что читаете честные отзывы!</p></div>
+          <% } %>
+
+          <% if (reviews.length === 0) { %>
+            <div class="empty-inline">
+              <p>Отзывов пока нет. Купите этот товар и станьте первым, кто расскажет о нём другим.</p>
+            </div>
+          <% } %>
+          <div class="review-list">
+            <% reviews.forEach(function (review) { %>
+              <article class="review-card" data-reveal>
+                <header>
+                  <span class="avatar avatar-sm" aria-hidden="true"><%= review.author.charAt(0).toUpperCase() %></span>
+                  <div>
+                    <strong><%= review.author %></strong>
+                    <span class="muted"><%= fmt.date(review.created_at, false) %></span>
+                  </div>
+                  <span class="review-stars" aria-label="Оценка <%= review.rating %> из 5"><% for (let s = 1; s <= 5; s++) { %><span class="<%= s <= review.rating ? 'star-on' : '' %>">★</span><% } %></span>
+                </header>
+                <p><%= review.text %></p>
+              </article>
+            <% }); %>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <% if (related.length > 0) { %>
+      <section class="related-section" aria-labelledby="relatedTitle">
+        <div class="section-head">
+          <h2 id="relatedTitle">С этим часто берут</h2>
+          <a class="link-more" href="/catalog?category=<%= product.category_slug %>">Вся категория →</a>
+        </div>
+        <div class="product-grid product-grid-4">
+          <% related.forEach(function (item) { %>
+            <%- include('partials/product-card', { item: item, favIds: favIds, back: backUrl }) %>
+          <% }); %>
+        </div>
+      </section>
+    <% } %>
+  </div>
+</section>
+
+<%- include('partials/bottom') %>

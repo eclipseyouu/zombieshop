@@ -1,0 +1,182 @@
+<%
+  Object.assign(locals, {
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@graph': [
+        { '@type': 'Organization', name: 'ZombieShop', url: baseUrl, logo: baseUrl + '/img/logo.png', description: 'Магазин цифровых подписок с мгновенной выдачей кодов' },
+        {
+          '@type': 'WebSite', name: 'ZombieShop', url: baseUrl,
+          potentialAction: { '@type': 'SearchAction', target: baseUrl + '/catalog?q={search_term_string}', 'query-input': 'required name=search_term_string' },
+        },
+      ],
+    },
+  });
+%>
+<%- include('partials/top') %>
+
+<section class="hero">
+  <div class="container hero-inner">
+    <div class="hero-copy" data-reveal>
+      <span class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span> Цифровые подписки · код за 1–5 минут</span>
+      <h1>Подписки, которые <span class="hl">оживляют</span> твой сетап</h1>
+      <p class="hero-lead">ИИ-сервисы, музыка, игры и творческие инструменты по цене чашки кофе. Выбираешь тариф, оплачиваешь картой — код активации появляется в личном кабинете сразу после подтверждения платежа.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary btn-lg" href="/catalog">Смотреть каталог
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+        <a class="btn btn-outline btn-lg" href="#how">Как это работает</a>
+      </div>
+      <dl class="hero-stats">
+        <div><dt><%= totalProducts %></dt><dd>подписок в каталоге</dd></div>
+        <div><dt>1–5 мин</dt><dd>до кода после оплаты</dd></div>
+        <div><dt>7 дней</dt><dd>на заявку о возврате</dd></div>
+      </dl>
+    </div>
+
+    <div class="hero-art" aria-hidden="true" data-reveal>
+      <div class="hero-glow"></div>
+      <div class="hero-card hero-card-main">
+        <img src="/img/logo.png" alt="" width="190" height="190">
+        <div class="hero-card-caption">
+          <strong>ZombieShop</strong>
+          <span>цифровые подписки без мозговых слизней</span>
+        </div>
+      </div>
+      <div class="hero-sticker sticker-1">Код сразу после оплаты</div>
+      <div class="hero-sticker sticker-2">−10% по промокоду <b>BRAINS10</b></div>
+      <div class="hero-sticker sticker-3">Возврат по заявке</div>
+      <svg class="hero-slime" viewBox="0 0 220 90" aria-hidden="true"><path d="M8 78c18-30 38-14 52-34 12-17 30-30 48-18 14 9 12 26 30 24 20-2 30-24 50-14 12 6 18 22 24 42H8z" fill="currentColor"/></svg>
+    </div>
+  </div>
+</section>
+
+<section class="section categories-section" aria-labelledby="catsTitle">
+  <div class="container">
+    <div class="section-head">
+      <h2 id="catsTitle">Куда пойдём?</h2>
+      <a class="link-more" href="/catalog">Весь каталог →</a>
+    </div>
+    <div class="category-grid">
+      <% categories.forEach(function (cat) { %>
+        <a class="category-card" href="/catalog?category=<%= cat.slug %>" data-reveal style="--cat-accent: <%= cat.accent %>">
+          <span class="category-icon" aria-hidden="true"></span>
+          <strong><%= cat.name %></strong>
+          <span class="category-desc"><%= cat.description %></span>
+          <span class="category-count"><%= cat.products_count %> <%= fmt.plural(cat.products_count, 'товар', 'товара', 'товаров') %> →</span>
+        </a>
+      <% }); %>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="popular" aria-labelledby="popularTitle">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow eyebrow-sm">Выбор покупателей</span>
+        <h2 id="popularTitle">Хиты продаж</h2>
+      </div>
+      <a class="link-more" href="/catalog?sort=popular">Все популярные →</a>
+    </div>
+    <div class="product-grid">
+      <% top.forEach(function (item) { %>
+        <%- include('partials/product-card', { item: item, favIds: favIds, back: '/' }) %>
+      <% }); %>
+    </div>
+  </div>
+</section>
+
+<section class="section how-section" id="how" aria-labelledby="howTitle">
+  <div class="container">
+    <div class="section-head section-head-center">
+      <div>
+        <span class="eyebrow eyebrow-sm">Четыре шага до оживления</span>
+        <h2 id="howTitle">Как это работает</h2>
+      </div>
+    </div>
+    <ol class="steps-grid">
+      <li class="step-card" data-reveal>
+        <span class="step-num">01</span>
+        <h3>Выбираете тариф</h3>
+        <p>Найдите нужный сервис в каталоге и подберите срок подписки — от месяца до года.</p>
+      </li>
+      <li class="step-card" data-reveal>
+        <span class="step-num">02</span>
+        <h3>Оплачиваете картой</h3>
+        <p>Переходите на защищённую страницу платёжного шлюза ZombiePay. Данные карты не попадают в магазин.</p>
+      </li>
+      <li class="step-card" data-reveal>
+        <span class="step-num">03</span>
+        <h3>Получаете код</h3>
+        <p>Как только шлюз подтверждает оплату, в заказе появляется уникальный код активации вида <code>ZMB-XXXX-XXXX-XXXX</code>.</p>
+      </li>
+      <li class="step-card" data-reveal>
+        <span class="step-num">04</span>
+        <h3>Активируете подписку</h3>
+        <p>Следуйте короткой инструкции из карточки товара — и пользуйтесь сервисом на полную мощность.</p>
+      </li>
+    </ol>
+    <div class="feature-row">
+      <div class="feature-card" data-reveal>
+        <span class="feature-ico" aria-hidden="true">⚡</span>
+        <div><strong>Мгновенная выдача</strong><p>Коды генерируются в момент подтверждения оплаты и не теряются, даже если вы закрыли браузер.</p></div>
+      </div>
+      <div class="feature-card" data-reveal>
+        <span class="feature-ico" aria-hidden="true">🛡</span>
+        <div><strong>Безопасная оплата</strong><p>Вебхуки шлюза проверяются по HMAC-подписи, а статус платежа дополнительно сверяется запросом к API.</p></div>
+      </div>
+      <div class="feature-card" data-reveal>
+        <span class="feature-ico" aria-hidden="true">↩</span>
+        <div><strong>Честный возврат</strong><p>Оформите заявку в личном кабинете — оператор рассмотрит её и вернёт деньги тем же способом, которым вы платили.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="newTitle">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow eyebrow-sm">Только что из склепа</span>
+        <h2 id="newTitle">Новинки каталога</h2>
+      </div>
+      <a class="link-more" href="/catalog?sort=new">Все новинки →</a>
+    </div>
+    <div class="product-grid product-grid-4">
+      <% fresh.forEach(function (item) { %>
+        <%- include('partials/product-card', { item: item, favIds: favIds, back: '/' }) %>
+      <% }); %>
+    </div>
+  </div>
+</section>
+
+<section class="section faq-section" id="faq" aria-labelledby="faqTitle">
+  <div class="container faq-wrap">
+    <div class="faq-intro">
+      <span class="eyebrow eyebrow-sm">Без паники</span>
+      <h2 id="faqTitle">Частые вопросы</h2>
+      <p>Не нашли ответ? Откройте чат в правом нижнем углу — там отвечает живой оператор.</p>
+      <button class="btn btn-outline" type="button" data-chat-open>Задать вопрос в чате</button>
+    </div>
+    <div class="faq-list">
+      <% faq.forEach(function (item, index) { %>
+        <details class="faq-item" <%= index === 0 ? 'open' : '' %>>
+          <summary><%= item.q %><span class="faq-plus" aria-hidden="true"></span></summary>
+          <p><%= item.a %></p>
+        </details>
+      <% }); %>
+    </div>
+  </div>
+</section>
+
+<section class="cta-band">
+  <div class="container cta-inner">
+    <div>
+      <h2>Готовы оживить свой сетап?</h2>
+      <p>Первый заказ — со скидкой 10% по промокоду <code>BRAINS10</code>.</p>
+    </div>
+    <a class="btn btn-dark btn-lg" href="/catalog">Перейти в каталог</a>
+  </div>
+</section>
+
+<%- include('partials/bottom') %>

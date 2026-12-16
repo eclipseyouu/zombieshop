@@ -1,0 +1,125 @@
+<%- include('partials/top') %>
+
+<section class="page-hero page-hero-sm">
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="Хлебные крошки">
+      <a href="/">Главная</a><span aria-hidden="true">/</span><span aria-current="page">Личный кабинет</span>
+    </nav>
+    <h1>Личный кабинет</h1>
+  </div>
+</section>
+
+<section class="account-section">
+  <div class="container">
+    <div class="profile-card" data-reveal>
+      <span class="avatar avatar-lg" aria-hidden="true"><%= String(currentUser.name || currentUser.email).trim().charAt(0).toUpperCase() %></span>
+      <div class="profile-info">
+        <h2><%= currentUser.name || 'Покупатель' %></h2>
+        <p class="muted"><%= currentUser.email %> · с нами с <%= fmt.date(currentUser.created_at, false) %></p>
+      </div>
+      <div class="profile-actions">
+        <a class="btn btn-outline btn-sm" href="/favorites">♥ Избранное</a>
+        <form action="/logout" method="post">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="btn btn-ghost btn-sm" type="submit">Выйти</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="account-tabs" role="navigation" aria-label="Разделы кабинета">
+      <a class="chip chip-filter is-active" href="#orders">Заказы <small><%= orders.length %></small></a>
+      <a class="chip chip-filter" href="#returns">Возвраты <small><%= returns.length %></small></a>
+      <a class="chip chip-filter" href="#reviews">Отзывы <small><%= reviews.length %></small></a>
+    </div>
+
+    <section class="account-block" id="orders" aria-labelledby="ordersTitle">
+      <div class="section-head">
+        <h2 id="ordersTitle">Мои заказы</h2>
+        <a class="link-more" href="/catalog">К покупкам →</a>
+      </div>
+      <% if (orders.length === 0) { %>
+        <div class="empty-inline">
+          <p>Заказов пока нет. <a href="/catalog">Выберите первую подписку</a> — она появится здесь вместе с кодом активации.</p>
+        </div>
+      <% } else { %>
+        <div class="order-list">
+          <% orders.forEach(function (o) { const ol = ORDER_STATUS_LABELS[o.status] || { label: o.status, tone: 'muted' }; %>
+            <article class="order-card" data-reveal>
+              <a class="order-card-cover" href="/order/<%= o.public_id %>" aria-hidden="true" tabindex="-1">
+                <% if (o.first_cover) { %><img src="<%= o.first_cover %>" alt="" width="112" height="74" loading="lazy"><% } %>
+              </a>
+              <div class="order-card-info">
+                <div class="order-card-top">
+                  <code class="order-id"><%= o.public_id %></code>
+                  <span class="status-badge tone-<%= ol.tone %>"><%= ol.label %></span>
+                </div>
+                <strong><%= o.first_title || 'Заказ' %><% if (o.items_count > 1) { %> и ещё <%= o.items_count - 1 %> <%= fmt.plural(o.items_count - 1, 'товар', 'товара', 'товаров') %><% } %></strong>
+                <span class="muted"><%= fmt.date(o.created_at) %> · <%= fmt.price(o.total_kopecks) %></span>
+              </div>
+              <a class="btn btn-outline btn-sm" href="/order/<%= o.public_id %>">Открыть заказ</a>
+            </article>
+          <% }); %>
+        </div>
+      <% } %>
+    </section>
+
+    <section class="account-block" id="returns" aria-labelledby="returnsTitle">
+      <div class="section-head">
+        <h2 id="returnsTitle">Заявки на возврат</h2>
+      </div>
+      <% if (returns.length === 0) { %>
+        <div class="empty-inline">
+          <p>Заявок на возврат нет. Если что-то пошло не так — откройте оплаченный заказ и нажмите «Оформить возврат».</p>
+        </div>
+      <% } else { %>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>Заказ</th><th>Причина</th><th>Статус</th><th>Возврат</th><th>Создана</th></tr>
+            </thead>
+            <tbody>
+              <% returns.forEach(function (rr) { const rl = RETURN_STATUS_LABELS[rr.status] || { label: rr.status, tone: 'muted' }; const fl = rr.refund_status ? (REFUND_STATUS_LABELS[rr.refund_status] || { label: rr.refund_status, tone: 'muted' }) : null; %>
+                <tr>
+                  <td><a href="/order/<%= rr.order_public_id %>"><code><%= rr.order_public_id %></code></a></td>
+                  <td><%= rr.reason %><% if (rr.comment) { %><br><span class="muted"><%= rr.comment %></span><% } %><% if (rr.admin_comment) { %><br><span class="return-admin-comment">Оператор: <%= rr.admin_comment %></span><% } %></td>
+                  <td><span class="status-badge tone-<%= rl.tone %>"><%= rl.label %></span></td>
+                  <td><% if (fl) { %><%= fmt.price(rr.refund_amount) %> · <span class="status-badge tone-<%= fl.tone %>"><%= fl.label %></span><% } else { %>—<% } %></td>
+                  <td><%= fmt.date(rr.created_at) %></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </section>
+
+    <section class="account-block" id="reviews" aria-labelledby="reviewsAccTitle">
+      <div class="section-head">
+        <h2 id="reviewsAccTitle">Мои отзывы</h2>
+      </div>
+      <% if (reviews.length === 0) { %>
+        <div class="empty-inline">
+          <p>Вы ещё не оставляли отзывов. Отзыв можно написать на странице купленного товара.</p>
+        </div>
+      <% } else { %>
+        <div class="review-list">
+          <% reviews.forEach(function (review) { %>
+            <article class="review-card">
+              <header>
+                <a class="review-product" href="/product/<%= review.product.slug %>">
+                  <img src="<%= review.product.cover %>" alt="" width="72" height="48" loading="lazy">
+                  <strong><%= review.product.title %></strong>
+                </a>
+                <span class="review-stars" aria-label="Оценка <%= review.rating %> из 5"><% for (let s = 1; s <= 5; s++) { %><span class="<%= s <= review.rating ? 'star-on' : '' %>">★</span><% } %></span>
+              </header>
+              <p><%= review.text %></p>
+              <span class="muted"><%= fmt.date(review.created_at, false) %></span>
+            </article>
+          <% }); %>
+        </div>
+      <% } %>
+    </section>
+  </div>
+</section>
+
+<%- include('partials/bottom') %>

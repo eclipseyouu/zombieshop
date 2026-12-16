@@ -1,0 +1,26 @@
+<div class="chat-widget" id="chatWidget" data-authenticated="<%= currentUser ? '1' : '0' %>">
+  <button class="chat-fab" id="chatFab" type="button" aria-label="Открыть чат поддержки" aria-expanded="false" aria-controls="chatPanel">
+    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="currentColor"/><circle cx="8.5" cy="10.5" r="1.4" fill="#0a0d09"/><circle cx="12" cy="10.5" r="1.4" fill="#0a0d09"/><circle cx="15.5" cy="10.5" r="1.4" fill="#0a0d09"/></svg>
+    <span class="chat-fab-badge" id="chatBadge" hidden>0</span>
+  </button>
+  <section class="chat-panel" id="chatPanel" hidden aria-label="Чат поддержки">
+    <header class="chat-head">
+      <img src="/img/logo.png" alt="" width="38" height="38">
+      <div>
+        <strong>Поддержка ZombieShop</strong>
+        <span class="chat-status">Оператор обычно отвечает за пару минут</span>
+      </div>
+      <button class="chat-close" id="chatClose" type="button" aria-label="Закрыть чат">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <div class="chat-faq" id="chatFaq" aria-label="Частые вопросы"></div>
+    <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
+    <form class="chat-form" id="chatForm">
+      <label class="sr-only" for="chatInput">Сообщение оператору</label>
+      <textarea id="chatInput" rows="1" maxlength="1000" placeholder="Напишите сообщение…"></textarea>
+      <button class="btn btn-primary btn-sm" type="submit">Отправить</button>
+    </form>
+    <p class="chat-hint">Отвечает живой оператор. Укажите номер заказа вида <code>ZM-XXXXXX</code> — так быстрее.</p>
+  </section>
+</div>

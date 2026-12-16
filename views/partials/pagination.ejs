@@ -1,0 +1,23 @@
+<% if (totalPages > 1) { %>
+<nav class="pagination" aria-label="Страницы каталога">
+  <% for (let p = 1; p <= totalPages; p++) {
+       const params = new URLSearchParams();
+       if (q) params.set('q', q);
+       if (category) params.set('category', category);
+       if (sort && sort !== 'popular') params.set('sort', sort);
+       if (p > 1) params.set('page', String(p));
+       const href = '/catalog' + (params.toString() ? '?' + params.toString() : ''); %>
+    <% if (p === page) { %>
+      <span class="page-link is-current" aria-current="page"><%= p %></span>
+    <% } else { %>
+      <a class="page-link" href="<%= href %>"><%= p %></a>
+    <% } %>
+  <% } %>
+  <% if (page > 1) { const params = new URLSearchParams(); if (q) params.set('q', q); if (category) params.set('category', category); if (sort && sort !== 'popular') params.set('sort', sort); if (page - 1 > 1) params.set('page', String(page - 1)); %>
+    <a class="page-link page-arrow" href="/catalog?<%= params.toString() %>" aria-label="Предыдущая страница">← Назад</a>
+  <% } %>
+  <% if (page < totalPages) { const params = new URLSearchParams(); if (q) params.set('q', q); if (category) params.set('category', category); if (sort && sort !== 'popular') params.set('sort', sort); params.set('page', String(page + 1)); %>
+    <a class="page-link page-arrow" href="/catalog?<%= params.toString() %>" aria-label="Следующая страница">Вперёд →</a>
+  <% } %>
+</nav>
+<% } %>

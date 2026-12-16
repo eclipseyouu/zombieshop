@@ -1,0 +1,91 @@
+<%
+  Object.assign(locals, {
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      name: activeCategory ? ('Каталог: ' + activeCategory.name) : 'Каталог ZombieShop',
+      numberOfItems: total,
+      itemListElement: items.map(function (item, index) {
+        return { '@type': 'ListItem', position: (page - 1) * perPage + index + 1, url: baseUrl + '/product/' + item.slug, name: item.title };
+      }),
+    },
+  });
+  const pageQuery = new URLSearchParams();
+  if (q) pageQuery.set('q', q);
+  if (category) pageQuery.set('category', category);
+  if (sort && sort !== 'popular') pageQuery.set('sort', sort);
+%>
+<%- include('partials/top') %>
+
+<section class="page-hero">
+  <div class="container">
+    <nav class="breadcrumbs" aria-label="Хлебные крошки">
+      <a href="/">Главная</a><span aria-hidden="true">/</span>
+      <% if (activeCategory) { %>
+        <a href="/catalog">Каталог</a><span aria-hidden="true">/</span>
+        <span aria-current="page"><%= activeCategory.name %></span>
+      <% } else { %>
+        <span aria-current="page">Каталог</span>
+      <% } %>
+    </nav>
+    <h1><%= activeCategory ? activeCategory.name : 'Каталог подписок' %></h1>
+    <p class="page-lead"><%= activeCategory ? activeCategory.description : 'ИИ-сервисы, музыка, игры и творческие инструменты. Все позиции — цифровые: код приходит сразу после подтверждения оплаты.' %></p>
+  </div>
+</section>
+
+<section class="catalog-section">
+  <div class="container">
+    <div class="chip-row" role="navigation" aria-label="Категории">
+      <a class="chip chip-filter <%= !category ? 'is-active' : '' %>" href="/catalog<%= q ? '?q=' + encodeURIComponent(q) : '' %>">Все</a>
+      <% categories.forEach(function (cat) { %>
+        <a class="chip chip-filter <%= category === cat.slug ? 'is-active' : '' %>" href="/catalog?category=<%= cat.slug %><%= q ? '&q=' + encodeURIComponent(q) : '' %>">
+          <%= cat.name %> <small><%= cat.products_count %></small>
+        </a>
+      <% }); %>
+    </div>
+
+    <form class="catalog-toolbar" action="/catalog" method="get" role="search">
+      <% if (category) { %><input type="hidden" name="category" value="<%= category %>"><% } %>
+      <div class="field field-search">
+        <label class="sr-only" for="catalogQ">Поиск по каталогу</label>
+        <input id="catalogQ" type="search" name="q" value="<%= q %>" placeholder="Например, «нейросеть» или «музыка»…" maxlength="100">
+      </div>
+      <div class="field field-sort">
+        <label class="sr-only" for="catalogSort">Сортировка</label>
+        <select id="catalogSort" name="sort" data-autosubmit>
+          <% sortOptions.forEach(function (opt) { %>
+            <option value="<%= opt.value %>" <%= sort === opt.value ? 'selected' : '' %>><%= opt.label %></option>
+          <% }); %>
+        </select>
+      </div>
+      <button class="btn btn-primary" type="submit">Найти</button>
+      <% if (q || category || (sort && sort !== 'popular')) { %>
+        <a class="btn btn-ghost" href="/catalog">Сбросить</a>
+      <% } %>
+    </form>
+
+    <p class="results-line" aria-live="polite">
+      Найдено: <strong><%= total %></strong> <%= fmt.plural(total, 'товар', 'товара', 'товаров') %>
+      <% if (q) { %> по запросу «<%= q %>»<% } %>
+      <% if (totalPages > 1) { %> · страница <%= page %> из <%= totalPages %><% } %>
+    </p>
+
+    <% if (items.length === 0) { %>
+      <div class="empty-state">
+        <img src="/img/logo.png" alt="" width="120" height="120">
+        <h2>Здесь пока тихо…</h2>
+        <p>По вашему запросу ничего не нашлось. Попробуйте изменить формулировку или посмотрите весь каталог — там точно есть что-то живое.</p>
+        <a class="btn btn-primary" href="/catalog">Показать все товары</a>
+      </div>
+    <% } else { %>
+      <div class="product-grid">
+        <% items.forEach(function (item) { %>
+          <%- include('partials/product-card', { item: item, favIds: favIds, back: '/catalog' + (pageQuery.toString() ? '?' + pageQuery.toString() : '') }) %>
+        <% }); %>
+      </div>
+      <%- include('partials/pagination', { page: page, totalPages: totalPages, q: q, category: category, sort: sort }) %>
+    <% } %>
+  </div>
+</section>
+
+<%- include('partials/bottom') %>

@@ -1,0 +1,45 @@
+<%- include('../partials/admin-top') %>
+
+<div class="admin-head">
+  <div>
+    <h1>Журнал вебхуков</h1>
+    <p class="muted">Каждое уведомление шлюза фиксируется: валидность HMAC-подписи, результат обработки, дубли и отклонённые запросы.</p>
+  </div>
+</div>
+
+<div class="chip-row">
+  <a class="chip chip-filter <%= !status ? 'is-active' : '' %>" href="/admin/webhooks">Все</a>
+  <a class="chip chip-filter <%= status === 'processed' ? 'is-active' : '' %>" href="/admin/webhooks?status=processed">Обработаны</a>
+  <a class="chip chip-filter <%= status === 'duplicate' ? 'is-active' : '' %>" href="/admin/webhooks?status=duplicate">Дубли</a>
+  <a class="chip chip-filter <%= status === 'ignored' ? 'is-active' : '' %>" href="/admin/webhooks?status=ignored">Проигнорированы</a>
+  <a class="chip chip-filter <%= status === 'rejected' ? 'is-active' : '' %>" href="/admin/webhooks?status=rejected">Отклонены</a>
+</div>
+
+<div class="card">
+  <% if (events.length === 0) { %>
+    <p class="muted">Событий нет. Оформите и оплачьте тестовый заказ — шлюз отправит вебхук, и он появится здесь.</p>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>ID</th><th>Получен</th><th>Тип</th><th>Event ID</th><th>Объект</th><th>Подпись</th><th>Статус</th><th>Результат</th><th>Ошибка</th></tr></thead>
+        <tbody>
+          <% events.forEach(function (e) { %>
+            <tr>
+              <td><%= e.id %></td>
+              <td><%= fmt.date(e.received_at) %></td>
+              <td><code><%= e.type || '—' %></code></td>
+              <td><code class="small"><%= e.event_id %></code></td>
+              <td><code class="small"><%= e.gateway_payment_id || e.gateway_refund_id || '—' %></code></td>
+              <td><%= e.signature_valid ? '✓ валидна' : '✗ невалидна' %></td>
+              <td><span class="status-badge tone-<%= e.status === 'processed' ? 'ok' : e.status === 'rejected' ? 'bad' : 'muted' %>"><%= e.status %></span></td>
+              <td><%= e.result || '—' %></td>
+              <td class="cell-error"><%= e.error || '—' %></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<%- include('../partials/admin-bottom') %>

@@ -1,0 +1,40 @@
+<%- include('../partials/admin-top') %>
+
+<div class="admin-head">
+  <div>
+    <h1>Чаты поддержки</h1>
+    <p class="muted">Диалоги покупателей и гостей. Непрочитанные сообщения подсвечены — ответьте, и счётчик обнулится.</p>
+  </div>
+</div>
+
+<div class="card">
+  <% if (threads.length === 0) { %>
+    <p class="muted">Диалогов пока нет. Они появятся, как только кто-то напишет в чат на сайте.</p>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Диалог</th><th>Кто</th><th>Последнее сообщение</th><th>Обновлён</th><th>Статус</th><th></th></tr></thead>
+        <tbody>
+          <% threads.forEach(function (t) { %>
+            <tr class="<%= t.unread_count > 0 ? 'row-highlight' : '' %>">
+              <td>#<%= t.id %></td>
+              <td>
+                <strong><%= t.display_name || 'Гость' %></strong><br>
+                <span class="muted small"><%= t.display_email %><%= t.user_id ? '' : ' · гость' %></span>
+              </td>
+              <td class="cell-preview"><%= t.last_message || '—' %></td>
+              <td><%= fmt.date(t.updated_at) %></td>
+              <td>
+                <span class="status-badge tone-<%= t.status === 'open' ? 'warn' : 'ok' %>"><%= t.status === 'open' ? 'Ждёт ответа' : 'В работе' %></span>
+                <% if (t.unread_count > 0) { %><span class="unread-pill"><%= t.unread_count %> новых</span><% } %>
+              </td>
+              <td><a class="btn btn-primary btn-sm" href="/admin/chats/<%= t.id %>">Открыть</a></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<%- include('../partials/admin-bottom') %>

@@ -1,0 +1,40 @@
+<article class="product-card" data-reveal>
+  <a class="product-cover" href="/product/<%= item.slug %>" aria-label="<%= item.title %> — открыть карточку">
+    <img src="<%= item.cover %>" alt="<%= item.title %>" loading="lazy" width="400" height="240">
+    <div class="product-badges">
+      <% if (item.badge) { %><span class="badge badge-accent"><%= BADGE_LABELS[item.badge] || item.badge %></span><% } %>
+      <% if (item.min_old_price && item.min_old_price > item.min_price) { %><span class="badge badge-sale">−<%= fmt.discount(item.min_price, item.min_old_price) %>%</span><% } %>
+    </div>
+  </a>
+  <div class="product-body">
+    <div class="product-meta">
+      <span class="chip chip-cat"><%= item.category_name %></span>
+      <span class="rating" aria-label="Рейтинг <%= item.rating %> из 5">
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7L12 17.5l-6 3.3 1.3-6.7-5-4.6 6.8-.8L12 2.5z" fill="currentColor"/></svg>
+        <%= item.rating ? Number(item.rating).toFixed(1).replace('.', ',').replace(',0', '') : '—' %>
+        <small>(<%= item.reviews_count %>)</small>
+      </span>
+    </div>
+    <h3 class="product-title"><a href="/product/<%= item.slug %>"><%= item.title %></a></h3>
+    <p class="product-tagline"><%= item.tagline %></p>
+    <div class="product-foot">
+      <div class="price">
+        <span class="price-from">от</span>
+        <span class="price-now"><%= fmt.price(item.min_price) %></span>
+        <% if (item.min_old_price && item.min_old_price > item.min_price) { %><span class="price-old"><%= fmt.price(item.min_old_price) %></span><% } %>
+      </div>
+      <div class="product-actions">
+        <form action="/favorites/toggle" method="post" class="fav-form">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="productId" value="<%= item.id %>">
+          <input type="hidden" name="back" value="<%= typeof back !== 'undefined' ? back : path %>">
+          <% const isFav = typeof favIds !== 'undefined' && favIds.has(Number(item.id)); %>
+          <button type="submit" class="icon-btn fav-btn <%= isFav ? 'is-active' : '' %>" aria-label="<%= isFav ? 'Убрать из избранного' : 'В избранное' %>" aria-pressed="<%= isFav ? 'true' : 'false' %>" title="В избранное">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20.3l-1.45-1.32C5.4 14.36 2 11.28 2 7.5 2 4.42 4.42 2 7.5 2c1.74 0 3.41.81 4.5 2.09C13.09 2.81 14.76 2 16.5 2 19.58 2 22 4.42 22 7.5c0 3.78-3.4 6.86-8.55 11.48L12 20.3z" fill="currentColor"/></svg>
+          </button>
+        </form>
+        <a class="btn btn-primary btn-sm" href="/product/<%= item.slug %>">Выбрать тариф</a>
+      </div>
+    </div>
+  </div>
+</article>

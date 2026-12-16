@@ -1,0 +1,29 @@
+<%- include('partials/top') %>
+
+<section class="error-section">
+  <div class="container">
+    <div class="error-card">
+      <div class="error-code" aria-hidden="true"><%= status %></div>
+      <img src="/img/logo.png" alt="" width="130" height="130">
+      <h1><%= status === 404 ? 'Страница ушла в подполье' : 'Что-то пошло не так' %></h1>
+      <p><%= status === 404 ? 'Такой страницы нет — возможно, её уже съели зомби. Зато каталог на месте!' : message %></p>
+      <div class="error-actions">
+        <a class="btn btn-primary btn-lg" href="/catalog">В каталог</a>
+        <a class="btn btn-outline btn-lg" href="/">На главную</a>
+      </div>
+      <% if (status === 404) { %>
+        <nav class="error-links" aria-label="Популярные разделы">
+          <a href="/docs">Документация</a>
+          <a href="/cart">Корзина</a>
+          <a href="/account">Личный кабинет</a>
+          <button class="link-btn" type="button" data-chat-open>Чат поддержки</button>
+        </nav>
+      <% } %>
+      <% if (typeof stack !== 'undefined' && stack) { %>
+        <details class="error-stack"><summary>Технические детали (для разработчика)</summary><pre><%= stack %></pre></details>
+      <% } %>
+    </div>
+  </div>
+</section>
+
+<%- include('partials/bottom') %>

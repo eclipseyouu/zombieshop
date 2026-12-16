@@ -1,0 +1,210 @@
+<%
+  const ol = ORDER_STATUS_LABELS[order.status] || { label: order.status, tone: 'muted' };
+  const returnPending = returns.some(function (r) { return r.status === 'pending'; });
+  const canRefund = order.status === 'paid';
+%>
+<%- include('../partials/admin-top') %>
+
+<div class="admin-head">
+  <div>
+    <nav class="breadcrumbs" aria-label="Хлебные крошки">
+      <a href="/admin/orders">Заказы</a><span aria-hidden="true">/</span><span aria-current="page"><%= order.public_id %></span>
+    </nav>
+    <h1>Заказ <code class="order-id"><%= order.public_id %></code> <span class="status-badge tone-<%= ol.tone %>"><%= ol.label %></span></h1>
+    <p class="muted">Создан <%= fmt.date(order.created_at) %><% if (order.paid_at) { %> · оплачен <%= fmt.date(order.paid_at) %><% } %> · обновлён <%= fmt.date(order.updated_at) %></p>
+  </div>
+  <div class="admin-head-actions">
+    <a class="btn btn-ghost btn-sm" href="/order/<%= order.public_id %>" target="_blank" rel="noopener">Страница покупателя ↗</a>
+    <form action="/admin/orders/<%= order.id %>/sync" method="post">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="btn btn-primary btn-sm" type="submit">Сверить со шлюзом</button>
+    </form>
+  </div>
+</div>
+
+<div class="admin-grid">
+  <div class="admin-main-col">
+    <section class="card">
+      <div class="card-head"><h2>Позиции заказа</h2></div>
+      <ul class="order-items">
+        <% details.items.forEach(function (item) { %>
+          <li class="order-item">
+            <span class="order-item-cover" aria-hidden="true"><img src="<%= item.cover %>" alt="" width="96" height="64" loading="lazy"></span>
+            <div class="order-item-info">
+              <strong><%= item.title %></strong>
+              <span class="muted">Тариф: <%= item.variant_label %> · <%= item.qty %> шт. × <%= fmt.price(item.unit_price_kopecks) %> · variant #<%= item.variant_id %></span>
+              <% if (item.keys.length > 0) { %>
+                <div class="keys-list">
+                  <% item.keys.forEach(function (key) { %>
+                    <div class="key-row">
+                      <code class="key-code"><%= key.code %></code>
+                      <span class="muted small">выдан <%= fmt.date(key.created_at) %></span>
+                    </div>
+                  <% }); %>
+                </div>
+              <% } else { %>
+                <span class="muted">Коды ещё не выданы</span>
+              <% } %>
+            </div>
+            <div class="order-item-total"><%= fmt.price(item.total_kopecks) %></div>
+          </li>
+        <% }); %>
+      </ul>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Платежи</h2></div>
+      <% if (details.payments.length === 0) { %>
+        <p class="muted">Попыток оплаты ещё не было.</p>
+      <% } else { %>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>ID</th><th>Шлюз / payment id</th><th>Ключ идемпотентности</th><th>Сумма</th><th>Статус</th><th>Создан</th><th>Оплачен</th><th>Ошибка</th></tr></thead>
+            <tbody>
+              <% details.payments.forEach(function (p) { const pl = PAYMENT_STATUS_LABELS[p.status] || { label: p.status, tone: 'muted' }; %>
+                <tr>
+                  <td><%= p.id %></td>
+                  <td><code><%= p.gateway_payment_id || '—' %></code><br><span class="muted small"><%= p.provider %></span></td>
+                  <td><code class="small"><%= p.idempotence_key %></code></td>
+                  <td><%= fmt.price(p.amount_kopecks) %></td>
+                  <td><span class="status-badge tone-<%= pl.tone %>"><%= pl.label %></span></td>
+                  <td><%= fmt.date(p.created_at) %></td>
+                  <td><%= p.paid_at ? fmt.date(p.paid_at) : '—' %></td>
+                  <td><%= p.error_code ? p.error_code + ': ' : '' %><%= p.error_message || '—' %></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Возвраты</h2></div>
+      <% if (details.refunds.length === 0) { %>
+        <p class="muted">Возвратов по заказу не было.</p>
+      <% } else { %>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>ID</th><th>Шлюз / refund id</th><th>Ключ идемпотентности</th><th>Сумма</th><th>Статус</th><th>Причина</th><th>Создан</th></tr></thead>
+            <tbody>
+              <% details.refunds.forEach(function (r) { const fl = REFUND_STATUS_LABELS[r.status] || { label: r.status, tone: 'muted' }; %>
+                <tr>
+                  <td><%= r.id %></td>
+                  <td><code><%= r.gateway_refund_id || '—' %></code></td>
+                  <td><code class="small"><%= r.idempotence_key %></code></td>
+                  <td><%= fmt.price(r.amount_kopecks) %></td>
+                  <td><span class="status-badge tone-<%= fl.tone %>"><%= fl.label %></span></td>
+                  <td><%= r.reason || '—' %></td>
+                  <td><%= fmt.date(r.created_at) %></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+      <% if (canRefund) { %>
+        <form class="refund-form" action="/admin/orders/<%= order.id %>/refund" method="post" data-confirm="Оформить возврат всей суммы через шлюз?">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="field">
+            <label for="refundReason">Причина возврата (уйдёт в шлюз)</label>
+            <input id="refundReason" type="text" name="reason" maxlength="200" value="Возврат по решению администрации">
+          </div>
+          <button class="btn btn-danger" type="submit">Вернуть деньги через шлюз</button>
+        </form>
+      <% } %>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Заявки на возврат</h2></div>
+      <% if (returns.length === 0) { %>
+        <p class="muted">Покупатель не оформлял заявок на возврат.</p>
+      <% } else { %>
+        <% returns.forEach(function (rr) { const rl = RETURN_STATUS_LABELS[rr.status] || { label: rr.status, tone: 'muted' }; %>
+          <div class="return-admin-row">
+            <div>
+              <strong>Заявка #<%= rr.id %> от <%= fmt.date(rr.created_at) %></strong>
+              <span class="status-badge tone-<%= rl.tone %>"><%= rl.label %></span>
+              <p>Причина: <%= rr.reason %><% if (rr.comment) { %> · «<%= rr.comment %>»<% } %></p>
+              <% if (rr.admin_comment) { %><p class="muted">Комментарий администратора: <%= rr.admin_comment %></p><% } %>
+              <% if (rr.refund_status) { %><p class="muted">Возврат: <%= fmt.price(rr.refund_amount) %> · <%= (REFUND_STATUS_LABELS[rr.refund_status] || {}).label || rr.refund_status %></p><% } %>
+            </div>
+            <% if (rr.status === 'pending') { %>
+              <form class="return-decision-form" action="/admin/returns/<%= rr.id %>/approve" method="post" data-confirm="Одобрить возврат и вернуть деньги через шлюз?">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <label class="sr-only" for="approveComment<%= rr.id %>">Комментарий покупателю</label>
+                <input id="approveComment<%= rr.id %>" type="text" name="adminComment" maxlength="300" placeholder="Комментарий покупателю (необязательно)">
+                <button class="btn btn-primary btn-sm" type="submit">Одобрить и вернуть</button>
+              </form>
+              <form class="return-decision-form" action="/admin/returns/<%= rr.id %>/reject" method="post">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <label class="sr-only" for="rejectComment<%= rr.id %>">Причина отказа</label>
+                <input id="rejectComment<%= rr.id %>" type="text" name="adminComment" maxlength="300" placeholder="Причина отказа (необязательно)">
+                <button class="btn btn-outline btn-sm" type="submit">Отклонить</button>
+              </form>
+            <% } %>
+          </div>
+        <% }); %>
+      <% } %>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>События вебхуков по заказу</h2><a class="link-more" href="/admin/webhooks">Весь журнал →</a></div>
+      <% if (details.events.length === 0) { %>
+        <p class="muted">Событий по платежам и возвратам этого заказа не зафиксировано. Статус можно подтянуть кнопкой «Сверить со шлюзом».</p>
+      <% } else { %>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>ID</th><th>Получен</th><th>Тип</th><th>Event ID</th><th>Подпись</th><th>Статус</th><th>Результат</th><th>Ошибка</th></tr></thead>
+            <tbody>
+              <% details.events.forEach(function (e) { %>
+                <tr>
+                  <td><%= e.id %></td>
+                  <td><%= fmt.date(e.received_at) %></td>
+                  <td><code><%= e.type || '—' %></code></td>
+                  <td><code class="small"><%= e.event_id %></code></td>
+                  <td><%= e.signature_valid ? '✓ валидна' : '✗ невалидна' %></td>
+                  <td><span class="status-badge tone-<%= e.status === 'processed' ? 'ok' : e.status === 'rejected' ? 'bad' : 'muted' %>"><%= e.status %></span></td>
+                  <td><%= e.result || '—' %></td>
+                  <td><%= e.error || '—' %></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </section>
+  </div>
+
+  <aside class="admin-aside">
+    <section class="card">
+      <h2>Итоги</h2>
+      <dl class="summary-rows">
+        <div><dt>Товары</dt><dd><%= fmt.price(order.subtotal_kopecks) %></dd></div>
+        <% if (order.discount_kopecks > 0) { %><div class="row-discount"><dt>Промокод <%= order.promo_code %></dt><dd>−<%= fmt.price(order.discount_kopecks) %></dd></div><% } %>
+        <div class="row-total"><dt>Итого</dt><dd><%= fmt.price(order.total_kopecks) %></dd></div>
+      </dl>
+    </section>
+    <section class="card">
+      <h2>Покупатель</h2>
+      <p><strong><%= order.customer_name || 'Без имени' %></strong></p>
+      <p class="muted"><%= order.customer_email %></p>
+      <p class="muted small">Аккаунт: <%= order.user_id ? ('#' + order.user_id + (details.user ? ' · ' + details.user.email : '')) : 'гостевой заказ' %></p>
+      <p class="muted small">ID заказа: <%= order.id %> · публичный: <code><%= order.public_id %></code></p>
+    </section>
+    <section class="card">
+      <h2>Действия</h2>
+      <div class="stack-actions">
+        <form action="/admin/orders/<%= order.id %>/sync" method="post">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="btn btn-primary btn-block" type="submit">Сверить со шлюзом</button>
+        </form>
+        <a class="btn btn-outline btn-block" href="/admin/orders?status=<%= order.status %>">Заказы со статусом «<%= ol.label %>»</a>
+        <a class="btn btn-ghost btn-block" href="/admin/orders">← Ко всем заказам</a>
+      </div>
+      <p class="muted small">Сверка запрашивает актуальный статус незавершённых платежей и возвратов через API шлюза — помогает, если вебхук потерялся.</p>
+    </section>
+  </aside>
+</div>
+
+<%- include('../partials/admin-bottom') %>

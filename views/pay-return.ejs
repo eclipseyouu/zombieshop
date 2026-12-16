@@ -1,0 +1,62 @@
+<%
+  const st = ORDER_STATUS_LABELS[order.status] || { label: order.status, tone: 'muted' };
+  const paid = order.status === 'paid';
+  const failed = order.status === 'payment_failed';
+  const refunded = order.status === 'refunded';
+  const pending = order.status === 'awaiting_payment';
+%>
+<%- include('partials/top') %>
+
+<section class="return-page">
+  <div class="container">
+    <div class="return-card" id="returnCard"
+         data-poll-url="<%= pollUrl %>"
+         data-order-url="<%= orderHref %>"
+         data-status="<%= order.status %>">
+      <div class="return-mascot" data-return-mascot>
+        <img src="/img/logo.png" alt="" width="120" height="120">
+      </div>
+      <h1 data-return-title>
+        <% if (paid) { %>Оплата прошла — вы великолепны!
+        <% } else if (failed) { %>Оплата не прошла
+        <% } else if (refunded || order.status === 'refund_pending') { %>Возврат обрабатывается
+        <% } else { %>Проверяем оплату…<% } %>
+      </h1>
+      <p class="return-lead" data-return-text>
+        <% if (paid) { %>Шлюз подтвердил платёж, коды активации уже готовы.
+        <% } else if (failed) { %>Банк или шлюз отклонили платёж — деньги не списаны. Можно попробовать другую карту.
+        <% } else if (refunded || order.status === 'refund_pending') { %>Деньги вернутся тем же способом, которым вы платили.
+        <% } else { %>Это займёт несколько секунд. Не закрывайте страницу — как только шлюз подтвердит платёж, здесь появятся коды. <% } %>
+      </p>
+
+      <div class="return-status" data-return-spinner <%= (paid || failed) ? 'hidden' : '' %> aria-hidden="true">
+        <span class="spinner"></span>
+        <span data-return-status-label>Статус заказа: <%= st.label %></span>
+      </div>
+
+      <div class="return-keys" data-return-keys <%= keys.length === 0 ? 'hidden' : '' %>>
+        <h2>Ваши коды</h2>
+        <div class="keys-list" data-return-keys-list>
+          <% keys.forEach(function (key) { %>
+            <div class="key-row">
+              <code class="key-code"><%= key.code %></code>
+              <button type="button" class="copy-btn" data-copy="<%= key.code %>" aria-label="Скопировать код <%= key.code %>">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                <span>Копировать</span>
+              </button>
+            </div>
+          <% }); %>
+        </div>
+        <p class="muted">Коды также доступны на странице заказа.</p>
+      </div>
+
+      <div class="return-actions">
+        <a class="btn btn-primary btn-lg" href="<%= orderHref %>" data-return-order-link>Перейти к заказу</a>
+        <a class="btn btn-ghost" href="/catalog">В каталог</a>
+      </div>
+      <p class="return-hint muted">Заказ <code><%= order.public_id %></code> · если статус не меняется дольше минуты, откройте страницу заказа и нажмите «Я оплатил — проверить».</p>
+    </div>
+  </div>
+</section>
+
+<%- include('partials/bottom', { pageScripts: ['/js/pay-return.js'] }) %>

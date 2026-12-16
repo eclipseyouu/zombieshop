@@ -1,0 +1,89 @@
+<%- include('../partials/admin-top') %>
+
+<div class="admin-head">
+  <div>
+    <h1>Промокоды</h1>
+    <p class="muted">Скидки применяются в корзине и на оформлении заказа. В процентах — от суммы товаров, фиксированные — в рублях.</p>
+  </div>
+</div>
+
+<div class="admin-grid">
+  <section class="card admin-card-wide">
+    <div class="card-head"><h2>Действующие и архивные</h2></div>
+    <% if (promos.length === 0) { %>
+      <p class="muted">Промокодов пока нет — создайте первый в форме справа.</p>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Код</th><th>Скидка</th><th>Мин. сумма</th><th>Использований</th><th>Действует до</th><th>Статус</th><th></th></tr></thead>
+          <tbody>
+            <% promos.forEach(function (promo) { const expired = promo.valid_until && new Date(promo.valid_until).getTime() < Date.now(); %>
+              <tr>
+                <td><code class="promo-code"><%= promo.code %></code></td>
+                <td><%= promo.discount_type === 'percent' ? promo.value + '%' : fmt.price(promo.value) %></td>
+                <td><%= promo.min_amount_kopecks ? fmt.price(promo.min_amount_kopecks) : '—' %></td>
+                <td><%= promo.used_count %><%= promo.max_uses != null ? ' / ' + promo.max_uses : '' %></td>
+                <td><%= promo.valid_until ? fmt.date(promo.valid_until, false) : 'бессрочно' %></td>
+                <td>
+                  <% if (promo.is_active && !expired) { %><span class="status-badge tone-ok">Активен</span>
+                  <% } else if (expired) { %><span class="status-badge tone-muted">Истёк</span>
+                  <% } else { %><span class="status-badge tone-muted">Выключен</span><% } %>
+                </td>
+                <td class="cell-actions">
+                  <form action="/admin/promos/<%= promo.id %>/toggle" method="post">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="isActive" value="<%= promo.is_active ? '0' : '1' %>">
+                    <button class="btn btn-outline btn-sm" type="submit"><%= promo.is_active ? 'Выключить' : 'Включить' %></button>
+                  </form>
+                  <form action="/admin/promos/<%= promo.id %>/delete" method="post" data-confirm="Удалить промокод <%= promo.code %>?">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button class="btn btn-ghost btn-sm btn-danger-text" type="submit">Удалить</button>
+                  </form>
+                </td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+
+  <aside class="admin-aside">
+    <section class="card">
+      <h2>Новый промокод</h2>
+      <form class="promo-create-form" action="/admin/promos" method="post">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="field">
+          <label for="promoCode">Код</label>
+          <input id="promoCode" type="text" name="code" required maxlength="24" pattern="[A-Za-z0-9_\-]{3,24}" placeholder="SPOOKY15" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="promoType">Тип скидки</label>
+          <select id="promoType" name="discountType">
+            <option value="percent">Процент от суммы</option>
+            <option value="fixed">Фиксированная сумма, ₽</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="promoValue">Значение</label>
+          <input id="promoValue" type="number" name="value" required min="1" step="1" value="10" inputmode="numeric">
+        </div>
+        <div class="field">
+          <label for="promoMin">Минимальная сумма заказа, ₽</label>
+          <input id="promoMin" type="number" name="minAmount" min="0" step="1" value="0" inputmode="numeric">
+        </div>
+        <div class="field">
+          <label for="promoMaxUses">Лимит использований <span class="muted">(пусто — без лимита)</span></label>
+          <input id="promoMaxUses" type="number" name="maxUses" min="1" step="1" inputmode="numeric">
+        </div>
+        <div class="field">
+          <label for="promoUntil">Действует до <span class="muted">(необязательно)</span></label>
+          <input id="promoUntil" type="date" name="validUntil">
+        </div>
+        <button class="btn btn-primary btn-block" type="submit">Создать промокод</button>
+      </form>
+    </section>
+  </aside>
+</div>
+
+<%- include('../partials/admin-bottom') %>

@@ -1,0 +1,43 @@
+<%- include('../partials/admin-top') %>
+
+<div class="admin-head">
+  <div>
+    <nav class="breadcrumbs" aria-label="Хлебные крошки">
+      <a href="/admin/chats">Чаты</a><span aria-hidden="true">/</span><span aria-current="page">Диалог #<%= thread.id %></span>
+    </nav>
+    <h1>Диалог #<%= thread.id %> <span class="muted small"><%= (meta && (meta.display_name || meta.display_email)) || '' %></span></h1>
+    <p class="muted">
+      <%= thread.user_id ? 'Зарегистрированный покупатель' : 'Гость' %> · создан <%= fmt.date(thread.created_at) %>
+      <% if (meta && meta.display_email) { %> · <%= meta.display_email %><% } %>
+    </p>
+  </div>
+  <div class="admin-head-actions">
+    <a class="btn btn-ghost btn-sm" href="/admin/chats">← Все диалоги</a>
+  </div>
+</div>
+
+<div class="card chat-admin-card" id="adminChat"
+     data-thread-id="<%= thread.id %>"
+     data-last-id="<%= messages.length ? messages[messages.length - 1].id : 0 %>"
+     data-poll-url="/admin/api/chats/<%= thread.id %>/messages">
+  <div class="chat-admin-messages" id="adminChatMessages" aria-live="polite">
+    <% if (messages.length === 0) { %><p class="muted" data-empty>Сообщений пока нет.</p><% } %>
+    <% messages.forEach(function (m) { %>
+      <div class="chat-msg chat-msg-<%= m.sender %>" data-msg-id="<%= m.id %>">
+        <div class="chat-bubble">
+          <p><%= m.body %></p>
+          <span class="chat-meta"><%= m.sender === 'customer' ? 'Покупатель' : m.sender === 'support' ? 'Поддержка' : 'Бот-подсказка' %> · <%= fmt.date(m.created_at) %></span>
+        </div>
+      </div>
+    <% }); %>
+  </div>
+  <form class="chat-admin-form" action="/admin/chats/<%= thread.id %>/messages" method="post">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label class="sr-only" for="adminReply">Ответ покупателю</label>
+    <textarea id="adminReply" name="body" rows="3" maxlength="1000" required placeholder="Напишите ответ покупателю…"></textarea>
+    <button class="btn btn-primary" type="submit">Отправить ответ</button>
+  </form>
+  <p class="muted small">Сообщение появится в чате покупателя при следующем опросе (в течение нескольких секунд).</p>
+</div>
+
+<%- include('../partials/admin-bottom', { pageScripts: ['/js/admin-chat.js'] }) %>

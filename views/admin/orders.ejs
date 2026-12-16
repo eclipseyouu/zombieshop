@@ -1,0 +1,45 @@
+<%- include('../partials/admin-top') %>
+
+<div class="admin-head">
+  <div>
+    <h1>Заказы</h1>
+    <p class="muted">Все заказы магазина. Откройте заказ, чтобы сверить статус со шлюзом или оформить возврат.</p>
+  </div>
+</div>
+
+<div class="chip-row">
+  <a class="chip chip-filter <%= !status ? 'is-active' : '' %>" href="/admin/orders">Все</a>
+  <% Object.keys(ORDER_STATUS_LABELS).forEach(function (key) { %>
+    <a class="chip chip-filter <%= status === key ? 'is-active' : '' %>" href="/admin/orders?status=<%= key %>"><%= ORDER_STATUS_LABELS[key].label %></a>
+  <% }); %>
+</div>
+
+<div class="card">
+  <% if (orders.length === 0) { %>
+    <p class="muted">Заказов с таким статусом нет.</p>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>Заказ</th><th>Клиент</th><th>Создан</th><th>Позиций</th><th>Сумма</th><th>Промокод</th><th>Статус</th><th></th></tr>
+        </thead>
+        <tbody>
+          <% orders.forEach(function (o) { const ol = ORDER_STATUS_LABELS[o.status] || { label: o.status, tone: 'muted' }; %>
+            <tr>
+              <td><a href="/admin/orders/<%= o.id %>"><code><%= o.public_id %></code></a></td>
+              <td><%= o.customer_email %><% if (o.user_id) { %><br><span class="muted small">зарегистрирован</span><% } %></td>
+              <td><%= fmt.date(o.created_at) %></td>
+              <td><%= o.units_count %> шт.</td>
+              <td><%= fmt.price(o.total_kopecks) %></td>
+              <td><%= o.promo_code || '—' %></td>
+              <td><span class="status-badge tone-<%= ol.tone %>"><%= ol.label %></span></td>
+              <td><a class="btn btn-outline btn-sm" href="/admin/orders/<%= o.id %>">Открыть</a></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<%- include('../partials/admin-bottom') %>
