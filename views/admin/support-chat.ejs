@@ -1,0 +1,83 @@
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main">
+  <%- include('../partials/flash') %>
+  <div class="breadcrumb"><a href="/admin">Админ-панель</a> / <a href="/admin/support">Поддержка</a> / <span>Диалог #<%= view.chat.id %></span></div>
+  <div class="sectionhead">
+    <h2><%= view.chat.subject %></h2>
+    <span class="status-badge status-<%= view.chat.status %>"><%= statusLabels.chat[view.chat.status] || view.chat.status %></span>
+  </div>
+  <div class="admin-layout">
+    <%- include('_nav') %>
+    <div class="admin-main">
+      <div class="admin-two-col support-admin-grid">
+        <section class="panel">
+          <div class="between">
+            <div>
+              <b><%= view.chat.user_name || 'Гость' %></b>
+              <div class="muted small">
+                <%= view.chat.user_email || 'без email' %> · создан <%= formatDateTime(view.chat.created_at) %>
+                <% if (view.chat.order_number) { %> · заказ <a class="textlink" href="/admin/orders/<%= view.chat.order_id %>"><%= view.chat.order_number %></a><% } %>
+              </div>
+            </div>
+            <% if (view.chat.status === 'open') { %>
+              <form method="post" action="/admin/support/<%= view.chat.id %>/close" data-confirm="Закрыть диалог? Покупатель не сможет писать в него.">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="btn outline btn-sm" type="submit"><i data-lucide="check-check" class="icon"></i> Закрыть диалог</button>
+              </form>
+            <% } %>
+          </div>
+          <div class="chat-messages" id="messages" data-admin-chat="<%= view.chat.id %>">
+            <% if (view.messages.length) { %>
+              <% view.messages.forEach(function (m) { %>
+                <div class="chat-msg chat-<%= m.sender_type %>" data-msg-id="<%= m.id %>">
+                  <div class="chat-bubble"><%= m.body %></div>
+                  <small class="muted"><%= m.sender_type === 'customer' ? 'Покупатель' : (m.sender_type === 'operator' ? 'Оператор' : 'Автоответ') %> · <%= formatDateTime(m.created_at) %></small>
+                </div>
+              <% }); %>
+            <% } else { %>
+              <p class="muted small">Сообщений нет.</p>
+            <% } %>
+          </div>
+          <% if (view.chat.status === 'open') { %>
+            <form class="form-stack" method="post" action="/admin/support/<%= view.chat.id %>/reply">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <label class="form-field">
+                <span>Ответ покупателю</span>
+                <textarea class="field" name="body" rows="3" maxlength="1500" placeholder="Напишите ответ..." required></textarea>
+              </label>
+              <button class="btn primary" type="submit"><i data-lucide="send" class="icon"></i> Отправить ответ</button>
+            </form>
+            <details class="quick-details">
+              <summary>Шаблоны быстрых ответов</summary>
+              <div class="quick-grid">
+                <% Object.entries(quickAnswers).forEach(function ([key, answer]) { %>
+                  <div class="quick-card"><b><%= key %></b><p class="small muted"><%= answer %></p></div>
+                <% }); %>
+              </div>
+            </details>
+          <% } else { %>
+            <div class="inline-note"><p>Диалог закрыт <%= view.chat.closed_at ? formatDateTime(view.chat.closed_at) : '' %>.</p></div>
+          <% } %>
+        </section>
+        <aside class="panel">
+          <h3>Другие обращения</h3>
+          <div class="chat-list">
+            <% chats.forEach(function (c) { %>
+              <a class="chat-list-item <%= c.id === view.chat.id ? 'active' : '' %>" href="/admin/support/<%= c.id %>">
+                <div class="between">
+                  <b><%= c.subject %></b>
+                  <% if (c.unread) { %><span class="counter-inline"><%= c.unread %></span><% } %>
+                </div>
+                <small class="muted"><%= c.user_name || 'Гость' %> · <%= statusLabels.chat[c.status] || c.status %></small>
+                <small class="muted"><%= formatDateTime(c.updated_at) %></small>
+              </a>
+            <% }); %>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../partials/footer') %>

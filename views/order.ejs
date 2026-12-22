@@ -1,243 +1,192 @@
-<%
-  const st = ORDER_STATUS_LABELS[order.status] || { label: order.status, tone: 'muted' };
-  const orderHref = '/order/' + order.public_id + (token ? '?token=' + encodeURIComponent(token) : '');
-  const canPay = order.status === 'awaiting_payment' || order.status === 'payment_failed';
-  const payment = latestPayment;
-  const paidTone = st.tone;
-%>
-<%- include('partials/top') %>
+<%- include('partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('partials/header') %>
+<main class="wrap page-main" data-order-page data-order-id="<%= view.order.public_id %>" data-order-status="<%= view.order.status %>"
+      data-can-pay="<%= view.canPay ? '1' : '0' %>" data-poll="<%= (view.order.status === 'pending' || view.order.status === 'processing') ? '1' : '0' %>"
+      data-auto-pay="<%= currentQuery.pay === '1' ? '1' : '0' %>">
+  <%- include('partials/flash') %>
+  <div class="breadcrumb"><a href="/">Главная</a> / <% if (currentUser) { %><a href="/account/orders">Мои заказы</a> / <% } %><span><%= view.order.order_number %></span></div>
 
-<section class="page-hero page-hero-sm">
-  <div class="container">
-    <nav class="breadcrumbs" aria-label="Хлебные крошки">
-      <a href="/">Главная</a><span aria-hidden="true">/</span>
-      <% if (isOwner) { %><a href="/account">Личный кабинет</a><% } else { %><a href="/catalog">Каталог</a><% } %><span aria-hidden="true">/</span>
-      <span aria-current="page">Заказ <%= order.public_id %></span>
-    </nav>
-    <div class="order-title-row">
-      <h1>Заказ <code class="order-id"><%= order.public_id %></code></h1>
-      <span class="status-badge tone-<%= st.tone %>" data-order-status><%= st.label %></span>
+  <% if (paymentReturn) { %>
+    <div class="alert <%= ['paid', 'fulfilled'].includes(view.order.status) ? 'alert-success' : (['failed', 'cancelled', 'expired'].includes(view.order.status) ? 'alert-error' : 'alert-info') %>" role="status">
+      <i data-lucide="<%= ['paid', 'fulfilled'].includes(view.order.status) ? 'check-circle-2' : 'info' %>" class="icon"></i>
+      <span>
+        <% if (['paid', 'fulfilled'].includes(view.order.status)) { %>Оплата подтверждена — цифровые коды ниже.
+        <% } else if (['failed', 'cancelled', 'expired'].includes(view.order.status)) { %>Платёж не завершён. Можно повторить оплату этого же заказа.
+        <% } else { %>Мы вернулись с оплаты. Подтверждение ещё обрабатывается — страница обновится автоматически.<% } %>
+      </span>
     </div>
-    <p class="page-lead">Создан <%= fmt.date(order.created_at) %><% if (order.paid_at) { %> · оплачен <%= fmt.date(order.paid_at) %><% } %> · e-mail: <strong><%= order.customer_email %></strong></p>
-    <% if (token && !currentUser) { %>
-      <div class="inline-note">
-        <p>Сохраните ссылку на эту страницу — она открывает заказ без входа. А ещё лучше <a href="/register?next=<%= encodeURIComponent(orderHref) %>">зарегистрируйтесь</a> или <a href="/login?next=<%= encodeURIComponent(orderHref) %>">войдите</a>: тогда заказ и коды всегда будут в личном кабинете.</p>
-      </div>
-    <% } %>
+  <% } %>
+
+  <div class="order-head panel">
+    <div>
+      <div class="muted small">Заказ</div>
+      <h1 class="order-number"><%= view.order.order_number %></h1>
+      <div class="muted small">Создан <%= formatDateTime(view.order.created_at) %> · <%= view.order.email %></div>
+    </div>
+    <div class="order-head-right">
+      <span class="status-badge status-<%= view.order.status %>"><%= statusLabels.order[view.order.status] || view.order.status %></span>
+      <div class="order-total"><%= formatRub(view.order.total) %></div>
+    </div>
   </div>
-</section>
 
-<section class="order-section">
-  <div class="container">
-
-    <% if (order.status === 'paid') { %>
-      <div class="status-panel tone-ok" data-reveal>
-        <div class="status-panel-ico" aria-hidden="true">✓</div>
-        <div>
-          <h2>Оплата подтверждена!</h2>
-          <p>Коды активации ниже. Они также сохранены в заказе — страница доступна по этой ссылке в любой момент.</p>
+  <div class="order-layout">
+    <div class="order-main">
+      <div class="panel">
+        <div class="order-hint">
+          <i data-lucide="info" class="icon"></i>
+          <span data-order-hint><%= orderHints[view.order.status] || '' %></span>
         </div>
-      </div>
-    <% } else if (order.status === 'awaiting_payment') { %>
-      <div class="status-panel tone-warn" data-reveal>
-        <div class="status-panel-ico" aria-hidden="true">⏳</div>
-        <div>
-          <h2>Ожидаем оплату</h2>
-          <p>Оплатите заказ на странице платёжного шлюза. Если вы уже это сделали, а статус не изменился — нажмите «Я оплатил — проверить»: магазин запросит актуальный статус у шлюза.
-            <% if (payment) { %> Текущий статус платежа: <strong><%= (PAYMENT_STATUS_LABELS[payment.status] || {}).label || payment.status %></strong>.<% } %>
-          </p>
-          <div class="status-actions">
-            <form action="<%= orderHref %>/pay" method="post">
-              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <input type="hidden" name="token" value="<%= token || '' %>">
-              <button class="btn btn-primary btn-lg" type="submit">Перейти к оплате</button>
-            </form>
-            <form action="<%= orderHref %>/sync" method="post">
-              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <input type="hidden" name="token" value="<%= token || '' %>">
-              <button class="btn btn-outline btn-lg" type="submit">Я оплатил — проверить</button>
-            </form>
+
+        <% if (view.canPay || view.canCancel) { %>
+          <div class="order-actions">
+            <% if (view.canPay) { %>
+              <button class="btn primary" type="button" data-pay-order data-order-id="<%= view.order.public_id %>">
+                <i data-lucide="credit-card" class="icon"></i> <%= ['failed', 'cancelled', 'expired'].includes(view.order.status) ? 'Повторить оплату' : 'Перейти к оплате' %>
+              </button>
+            <% } %>
+            <% if (view.canCancel) { %>
+              <button class="btn outline" type="button" data-cancel-order data-order-id="<%= view.order.public_id %>">
+                <i data-lucide="x-circle" class="icon"></i> Отменить заказ
+              </button>
+            <% } %>
           </div>
-        </div>
-      </div>
-    <% } else if (order.status === 'payment_failed') { %>
-      <div class="status-panel tone-bad" data-reveal>
-        <div class="status-panel-ico" aria-hidden="true">!</div>
-        <div>
-          <h2>Оплата не прошла</h2>
-          <p><%= (payment && payment.error_message) ? payment.error_message : 'Платёжный шлюз отклонил платёж.' %> Деньги не списаны. Можно попробовать другую карту или повторить попытку.</p>
-          <div class="status-actions">
-            <form action="<%= orderHref %>/pay" method="post">
-              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <input type="hidden" name="token" value="<%= token || '' %>">
-              <button class="btn btn-primary btn-lg" type="submit">Оплатить снова</button>
-            </form>
-            <form action="<%= orderHref %>/sync" method="post">
-              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <input type="hidden" name="token" value="<%= token || '' %>">
-              <button class="btn btn-outline" type="submit">Проверить статус</button>
-            </form>
-          </div>
-        </div>
-      </div>
-    <% } else if (order.status === 'refund_pending') { %>
-      <div class="status-panel tone-warn" data-reveal>
-        <div class="status-panel-ico" aria-hidden="true">↩</div>
-        <div>
-          <h2>Возврат на рассмотрении</h2>
-          <p>Заявка на возврат отправлена оператору. Как только её одобрят, деньги вернутся тем же способом, которым вы платили, а статус обновится на «Возврат выполнен». Коды по заказу на время рассмотрения не действительны для повторной продажи.</p>
-        </div>
-      </div>
-    <% } else if (order.status === 'refunded') { %>
-      <div class="status-panel tone-muted" data-reveal>
-        <div class="status-panel-ico" aria-hidden="true">↩</div>
-        <div>
-          <h2>Возврат выполнен</h2>
-          <p>Деньги возвращены тем же способом, которым вы платили. Срок зачисления зависит от банка — обычно от нескольких минут до 3–5 рабочих дней.</p>
-        </div>
-      </div>
-    <% } %>
+          <p class="small muted">Резерв товара действует ограниченное время. Если оплата не поступит, заказ автоматически отменится.</p>
+        <% } %>
 
-    <div class="order-layout">
-      <div class="order-main">
-        <div class="card">
-          <h2>Состав заказа</h2>
-          <ul class="order-items">
-            <% details.items.forEach(function (item) { %>
-              <li class="order-item">
-                <span class="order-item-cover" aria-hidden="true">
-                  <img src="<%= item.cover %>" alt="" width="96" height="64" loading="lazy">
-                </span>
-                <div class="order-item-info">
-                  <strong><%= item.title %></strong>
-                  <span class="muted">Тариф: <%= item.variant_label %> · <%= item.qty %> шт. × <%= fmt.price(item.unit_price_kopecks) %></span>
-                  <% if (item.keys.length > 0) { %>
-                    <div class="keys-list" aria-label="Коды активации">
-                      <% item.keys.forEach(function (key) { %>
-                        <div class="key-row">
-                          <code class="key-code"><%= key.code %></code>
-                          <button type="button" class="copy-btn" data-copy="<%= key.code %>" aria-label="Скопировать код <%= key.code %>">
-                            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                            <span>Копировать</span>
-                          </button>
-                        </div>
-                      <% }); %>
+        <h3>Состав заказа</h3>
+        <div class="order-items">
+          <% view.items.forEach(function (item) { %>
+            <div class="order-item">
+              <div class="order-item-head between">
+                <div>
+                  <a class="cart-name" href="/product/<%= item.product_slug %>"><%= item.product_name %></a>
+                  <div class="muted small"><%= item.variant_title %> · <%= formatRub(item.unit_price) %> × <%= item.quantity %></div>
+                </div>
+                <b><%= formatRub(item.line_total) %></b>
+              </div>
+              <% if (item.deliveries.length) { %>
+                <div class="keys-list">
+                  <% item.deliveries.forEach(function (d) { %>
+                    <div class="key-row">
+                      <code class="key-code"><%= d.key_code %></code>
+                      <button type="button" class="btn secondary btn-sm" data-copy="<%= d.key_code %>"><i data-lucide="copy" class="icon"></i> Копировать</button>
                     </div>
-                  <% } else if (order.status === 'awaiting_payment' || order.status === 'payment_failed') { %>
-                    <span class="muted">Коды появятся здесь сразу после подтверждения оплаты.</span>
-                  <% } %>
-                </div>
-                <div class="order-item-total"><%= fmt.price(item.total_kopecks) %></div>
-              </li>
-            <% }); %>
-          </ul>
-        </div>
-
-        <% if (details.payments.length > 0) { %>
-          <div class="card">
-            <h2>История платежей</h2>
-            <div class="table-wrap">
-              <table class="data-table">
-                <thead>
-                  <tr><th>Попытка</th><th>Дата</th><th>Сумма</th><th>Статус</th><th>Комментарий</th></tr>
-                </thead>
-                <tbody>
-                  <% details.payments.forEach(function (p, index) { const pl = PAYMENT_STATUS_LABELS[p.status] || { label: p.status, tone: 'muted' }; %>
-                    <tr>
-                      <td>#<%= index + 1 %></td>
-                      <td><%= fmt.date(p.created_at) %></td>
-                      <td><%= fmt.price(p.amount_kopecks) %></td>
-                      <td><span class="status-badge tone-<%= pl.tone %>"><%= pl.label %></span></td>
-                      <td><%= p.error_message || '—' %></td>
-                    </tr>
                   <% }); %>
-                </tbody>
-              </table>
+                </div>
+              <% } else if (['paid'].includes(view.order.status) && item.deliveredCount < item.quantity) { %>
+                <div class="stock-warn">Ожидает выдачи: <%= item.deliveredCount %> из <%= item.quantity %>. Администратор уже пополняет склад.</div>
+              <% } %>
             </div>
-          </div>
-        <% } %>
-
-        <% if (details.returnRequests.length > 0 || details.refunds.length > 0) { %>
-          <div class="card">
-            <h2>Возвраты</h2>
-            <% details.returnRequests.forEach(function (rr) { const rl = RETURN_STATUS_LABELS[rr.status] || { label: rr.status, tone: 'muted' }; %>
-              <div class="return-row">
-                <div>
-                  <strong>Заявка от <%= fmt.date(rr.created_at) %></strong>
-                  <span class="status-badge tone-<%= rl.tone %>"><%= rl.label %></span>
-                  <p class="muted">Причина: <%= rr.reason %><% if (rr.comment) { %> · <%= rr.comment %><% } %></p>
-                  <% if (rr.admin_comment) { %><p class="return-admin-comment">Ответ оператора: <%= rr.admin_comment %></p><% } %>
-                </div>
-              </div>
-            <% }); %>
-            <% details.refunds.forEach(function (refund) { const fl = REFUND_STATUS_LABELS[refund.status] || { label: refund.status, tone: 'muted' }; %>
-              <div class="return-row">
-                <div>
-                  <strong>Возврат <%= fmt.price(refund.amount_kopecks) %></strong>
-                  <span class="status-badge tone-<%= fl.tone %>"><%= fl.label %></span>
-                  <p class="muted">Создан <%= fmt.date(refund.created_at) %></p>
-                </div>
-              </div>
-            <% }); %>
-          </div>
-        <% } %>
-
-        <% if (canRequestReturn && !pendingReturn) { %>
-          <div class="card" id="return">
-            <h2>Оформление возврата</h2>
-            <p class="muted">Передумали или код не сработал? Опишите ситуацию — оператор рассмотрит заявку. После одобрения деньги вернутся тем же способом, которым вы платили.</p>
-            <form class="return-form" action="<%= orderHref %>/return" method="post">
-              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <div class="field">
-                <label for="returnReason">Причина возврата</label>
-                <select id="returnReason" name="reason" required>
-                  <option value="">Выберите причину…</option>
-                  <option value="Код не активировался">Код не активировался</option>
-                  <option value="Ошибся с тарифом / сроком">Ошибся с тарифом или сроком</option>
-                  <option value="Передумал">Передумал</option>
-                  <option value="Другое">Другое</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="returnComment">Комментарий <span class="muted">(необязательно)</span></label>
-                <textarea id="returnComment" name="comment" rows="3" maxlength="1000" placeholder="Что случилось? Чем подробнее, тем быстрее разберёмся."></textarea>
-              </div>
-              <button class="btn btn-outline" type="submit">Отправить заявку на возврат</button>
-            </form>
-          </div>
-        <% } %>
-
-        <% if (canRequestReturn && pendingReturn) { %>
-          <div class="inline-note"><p>Заявка на возврат уже отправлена и находится на рассмотрении. Мы сообщим о решении на e-mail <strong><%= order.customer_email %></strong>.</p></div>
-        <% } %>
+          <% }); %>
+        </div>
+        <div class="order-totals">
+          <div class="summary-row"><span>Товары</span><b><%= formatRub(view.order.subtotal) %></b></div>
+          <% if (view.order.discount > 0) { %>
+            <div class="summary-row discount"><span>Скидка <%= view.order.promo_code || '' %></span><b>−<%= formatRub(view.order.discount) %></b></div>
+          <% } %>
+          <div class="summary-row total"><span>Итого</span><b><%= formatRub(view.order.total) %></b></div>
+        </div>
       </div>
 
-      <aside class="summary-card order-aside">
-        <h2>Сумма заказа</h2>
-        <dl class="summary-rows">
-          <div><dt>Товары</dt><dd><%= fmt.price(order.subtotal_kopecks) %></dd></div>
-          <% if (order.discount_kopecks > 0) { %>
-            <div class="row-discount"><dt>Промокод <code><%= order.promo_code %></code></dt><dd>−<%= fmt.price(order.discount_kopecks) %></dd></div>
+      <% if (view.canRefund || view.pendingRefund || (view.refundRequest && view.refundRequest.status !== 'pending') || view.refunds.length) { %>
+        <div class="panel" id="refund">
+          <h3><i data-lucide="rotate-ccw" class="icon"></i> Возврат средств</h3>
+          <% if (view.refundRequest) { %>
+            <div class="refund-status">
+              <div class="summary-row">
+                <span>Заявка №<%= view.refundRequest.id %> от <%= formatDateTime(view.refundRequest.created_at) %></span>
+                <span class="status-badge status-<%= view.refundRequest.status %>"><%= statusLabels.refundRequest[view.refundRequest.status] || view.refundRequest.status %></span>
+              </div>
+              <p class="small muted">Причина: <%= refundReasons[view.refundRequest.reason_code] || view.refundRequest.reason_code %></p>
+              <% if (view.refundRequest.comment) { %><p class="small">Комментарий: <%= view.refundRequest.comment %></p><% } %>
+              <% if (view.refundRequest.admin_comment) { %><p class="small">Ответ администратора: <%= view.refundRequest.admin_comment %></p><% } %>
+              <% if (view.pendingRefund) { %><p class="small muted">Администратор рассмотрит заявку. Если возврат не удастся, попробуйте позже — заявка останется активной.</p><% } %>
+            </div>
           <% } %>
-          <div class="row-total"><dt>Итого</dt><dd><%= fmt.price(order.total_kopecks) %></dd></div>
-        </dl>
-        <div class="order-customer">
-          <h3>Покупатель</h3>
-          <p><%= order.customer_name || 'Без имени' %></p>
-          <p class="muted"><%= order.customer_email %></p>
+          <% if (view.refunds.length) { %>
+            <div class="refund-attempts">
+              <b class="small">Попытки возврата у провайдера</b>
+              <% view.refunds.forEach(function (r) { %>
+                <div class="summary-row small">
+                  <span>#<%= r.id %> · <%= formatDateTime(r.created_at) %> · <%= statusLabels.refund[r.status] || r.status %></span>
+                  <b><%= formatRub(r.amount) %></b>
+                </div>
+              <% }); %>
+            </div>
+          <% } %>
+          <% if (view.canRefund) { %>
+            <form class="form-stack" method="post" action="/order/<%= view.order.public_id %>/refund" data-refund-form>
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <label class="form-field">
+                <span>Причина возврата *</span>
+                <select class="field" name="reasonCode" required>
+                  <option value="">Выберите причину</option>
+                  <% Object.entries(refundReasons).forEach(function ([code, label]) { %>
+                    <option value="<%= code %>"><%= label %></option>
+                  <% }); %>
+                </select>
+              </label>
+              <label class="form-field">
+                <span>Комментарий</span>
+                <textarea class="field" name="comment" rows="2" maxlength="1000" placeholder="Опишите проблему, если выбрали «Другая причина»"></textarea>
+              </label>
+              <button class="btn outline" type="submit"><i data-lucide="send" class="icon"></i> Запросить возврат</button>
+            </form>
+          <% } %>
         </div>
-        <% if (canPay) { %>
-          <form action="<%= orderHref %>/pay" method="post">
-            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <input type="hidden" name="token" value="<%= token || '' %>">
-            <button class="btn btn-primary btn-lg btn-block" type="submit"><%= order.status === 'payment_failed' ? 'Оплатить снова' : 'Оплатить заказ' %></button>
-          </form>
-        <% } %>
-        <a class="btn btn-ghost btn-block" href="<%= isOwner ? '/account' : '/catalog' %>">← <%= isOwner ? 'В личный кабинет' : 'В каталог' %></a>
-        <p class="summary-note">Проблема с оплатой или кодом? <button class="link-btn" type="button" data-chat-open>Напишите в поддержку</button> — укажите номер заказа <%= order.public_id %>.</p>
-      </aside>
-    </div>
-  </div>
-</section>
+      <% } %>
 
-<%- include('partials/bottom') %>
+      <% if (supportEnabled) { %>
+        <div class="panel inline-note">
+          <p><i data-lucide="message-circle" class="icon"></i> Нужна помощь с заказом? <a class="textlink" href="/support?order=<%= encodeURIComponent(view.order.public_id) %>">Написать в поддержку</a></p>
+        </div>
+      <% } %>
+
+      <div class="panel history-panel">
+        <h3>История заказа</h3>
+        <ol class="timeline">
+          <% view.history.forEach(function (h) { %>
+            <li>
+              <div class="timeline-dot"></div>
+              <div>
+                <b><%= statusLabels.order[h.status] || h.status %></b>
+                <span class="muted small"><%= formatDateTime(h.created_at) %></span>
+                <% if (h.comment) { %><p class="small"><%= h.comment %></p><% } %>
+              </div>
+            </li>
+          <% }); %>
+        </ol>
+      </div>
+    </div>
+
+    <aside class="cart-side">
+      <div class="panel summary">
+        <h3>Оплата</h3>
+        <% if (view.payment) { %>
+          <div class="summary-row"><span>Провайдер</span><b><%= view.payment.provider %></b></div>
+          <div class="summary-row"><span>Статус платежа</span><b><%= statusLabels.payment[view.payment.status] || view.payment.status %></b></div>
+          <div class="summary-row"><span>Сумма</span><b><%= formatRub(view.payment.amount) %></b></div>
+          <% if (view.payment.provider_payment_id) { %>
+            <div class="summary-row small muted"><span>ID у провайдера</span><code><%= view.payment.provider_payment_id %></code></div>
+          <% } %>
+          <% if (view.payment.error_message) { %>
+            <div class="field-error"><%= view.payment.error_message %></div>
+          <% } %>
+        <% } else { %>
+          <p class="small muted">Платёж ещё не создан. Нажмите «Перейти к оплате».</p>
+        <% } %>
+        <div class="summary-row"><span>Выдано кодов</span><b><%= view.deliveredCount %> из <%= view.totalQuantity %></b></div>
+        <% if (isAdmin) { %><a class="btn secondary full" href="/admin/orders/<%= view.order.id %>">Открыть в админ-панели</a><% } %>
+        <% if (!isOwner && !isAdmin && !currentUser) { %>
+          <p class="summary-note"><i data-lucide="bookmark" class="icon"></i> Сохраните эту ссылку — по ней можно вернуться к заказу. <a class="textlink" href="/login?next=<%= encodeURIComponent('/order/' + view.order.public_id) %>">Войти</a></p>
+        <% } %>
+      </div>
+      <div class="panel promo-hint">
+        <b><i data-lucide="zap" class="icon"></i> Выдача</b>
+        <p>Коды появляются автоматически после подтверждения оплаты. Если на складе временно не хватает позиций, заказ останется оплаченным и дождётся пополнения.</p>
+      </div>
+    </aside>
+  </div>
+</main>
+<%- include('partials/footer') %>

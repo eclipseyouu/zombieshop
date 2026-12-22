@@ -1,91 +1,84 @@
-<%
-  Object.assign(locals, {
-    jsonLd: {
-      '@context': 'https://schema.org',
-      '@type': 'ItemList',
-      name: activeCategory ? ('Каталог: ' + activeCategory.name) : 'Каталог ZombieShop',
-      numberOfItems: total,
-      itemListElement: items.map(function (item, index) {
-        return { '@type': 'ListItem', position: (page - 1) * perPage + index + 1, url: baseUrl + '/product/' + item.slug, name: item.title };
-      }),
-    },
-  });
-  const pageQuery = new URLSearchParams();
-  if (q) pageQuery.set('q', q);
-  if (category) pageQuery.set('category', category);
-  if (sort && sort !== 'popular') pageQuery.set('sort', sort);
-%>
-<%- include('partials/top') %>
-
-<section class="page-hero">
-  <div class="container">
-    <nav class="breadcrumbs" aria-label="Хлебные крошки">
-      <a href="/">Главная</a><span aria-hidden="true">/</span>
-      <% if (activeCategory) { %>
-        <a href="/catalog">Каталог</a><span aria-hidden="true">/</span>
-        <span aria-current="page"><%= activeCategory.name %></span>
-      <% } else { %>
-        <span aria-current="page">Каталог</span>
-      <% } %>
-    </nav>
-    <h1><%= activeCategory ? activeCategory.name : 'Каталог подписок' %></h1>
-    <p class="page-lead"><%= activeCategory ? activeCategory.description : 'ИИ-сервисы, музыка, игры и творческие инструменты. Все позиции — цифровые: код приходит сразу после подтверждения оплаты.' %></p>
+<%- include('partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('partials/header') %>
+<main class="wrap page-main">
+  <%- include('partials/flash') %>
+  <div class="breadcrumb">
+    <a href="/">Главная</a> / <span><%= catalog.selectedCategory ? catalog.selectedCategory.name : 'Каталог' %></span>
   </div>
-</section>
 
-<section class="catalog-section">
-  <div class="container">
-    <div class="chip-row" role="navigation" aria-label="Категории">
-      <a class="chip chip-filter <%= !category ? 'is-active' : '' %>" href="/catalog<%= q ? '?q=' + encodeURIComponent(q) : '' %>">Все</a>
-      <% categories.forEach(function (cat) { %>
-        <a class="chip chip-filter <%= category === cat.slug ? 'is-active' : '' %>" href="/catalog?category=<%= cat.slug %><%= q ? '&q=' + encodeURIComponent(q) : '' %>">
-          <%= cat.name %> <small><%= cat.products_count %></small>
-        </a>
-      <% }); %>
-    </div>
+  <div class="sectionhead">
+    <h2><%= catalog.filters.q ? 'Результаты поиска' : (catalog.selectedCategory ? catalog.selectedCategory.name : 'Каталог товаров') %></h2>
+    <span class="muted small">Найдено: <%= catalog.total %></span>
+  </div>
 
-    <form class="catalog-toolbar" action="/catalog" method="get" role="search">
-      <% if (category) { %><input type="hidden" name="category" value="<%= category %>"><% } %>
-      <div class="field field-search">
-        <label class="sr-only" for="catalogQ">Поиск по каталогу</label>
-        <input id="catalogQ" type="search" name="q" value="<%= q %>" placeholder="Например, «нейросеть» или «музыка»…" maxlength="100">
-      </div>
-      <div class="field field-sort">
-        <label class="sr-only" for="catalogSort">Сортировка</label>
-        <select id="catalogSort" name="sort" data-autosubmit>
-          <% sortOptions.forEach(function (opt) { %>
-            <option value="<%= opt.value %>" <%= sort === opt.value ? 'selected' : '' %>><%= opt.label %></option>
+  <form class="filters-panel" action="/catalog" method="get" role="search">
+    <% if (catalog.filters.q) { %><input type="hidden" name="q" value="<%= catalog.filters.q %>"><% } %>
+    <div class="filter-row">
+      <label class="filter-field">
+        <span>Категория</span>
+        <select class="field" name="category">
+          <option value="all" <%= catalog.filters.category === 'all' ? 'selected' : '' %>>Все категории</option>
+          <% catalog.categories.forEach(function (c) { %>
+            <option value="<%= c.slug %>" <%= catalog.filters.category === c.slug ? 'selected' : '' %>><%= c.name %> (<%= c.product_count %>)</option>
           <% }); %>
         </select>
+      </label>
+      <label class="filter-field">
+        <span>Цена от, ₽</span>
+        <input class="field" type="text" inputmode="decimal" name="minPrice" value="<%= catalog.filters.minPrice !== null ? catalog.filters.minPrice / 100 : '' %>" placeholder="0">
+      </label>
+      <label class="filter-field">
+        <span>Цена до, ₽</span>
+        <input class="field" type="text" inputmode="decimal" name="maxPrice" value="<%= catalog.filters.maxPrice !== null ? catalog.filters.maxPrice / 100 : '' %>" placeholder="10 000">
+      </label>
+      <label class="filter-field">
+        <span>Сортировка</span>
+        <select class="field" name="sort">
+          <option value="popular" <%= catalog.filters.sort === 'popular' ? 'selected' : '' %>>Популярные</option>
+          <option value="price_asc" <%= catalog.filters.sort === 'price_asc' ? 'selected' : '' %>>Сначала дешевле</option>
+          <option value="price_desc" <%= catalog.filters.sort === 'price_desc' ? 'selected' : '' %>>Сначала дороже</option>
+          <option value="new" <%= catalog.filters.sort === 'new' ? 'selected' : '' %>>Новинки</option>
+          <option value="name" <%= catalog.filters.sort === 'name' ? 'selected' : '' %>>По названию</option>
+        </select>
+      </label>
+    </div>
+    <div class="filter-row filter-checks">
+      <label class="check"><input type="checkbox" name="inStock" value="1" <%= catalog.filters.inStock ? 'checked' : '' %>> <span>Только в наличии</span></label>
+      <label class="check"><input type="checkbox" name="discount" value="1" <%= catalog.filters.discount ? 'checked' : '' %>> <span>Со скидкой</span></label>
+      <div class="filter-actions">
+        <button class="btn primary" type="submit"><i data-lucide="filter" class="icon"></i> Применить</button>
+        <% if (catalog.hasFilters) { %><a class="btn outline" href="/catalog">Сбросить</a><% } %>
       </div>
-      <button class="btn btn-primary" type="submit">Найти</button>
-      <% if (q || category || (sort && sort !== 'popular')) { %>
-        <a class="btn btn-ghost" href="/catalog">Сбросить</a>
-      <% } %>
-    </form>
+    </div>
+  </form>
 
-    <p class="results-line" aria-live="polite">
-      Найдено: <strong><%= total %></strong> <%= fmt.plural(total, 'товар', 'товара', 'товаров') %>
-      <% if (q) { %> по запросу «<%= q %>»<% } %>
-      <% if (totalPages > 1) { %> · страница <%= page %> из <%= totalPages %><% } %>
-    </p>
-
-    <% if (items.length === 0) { %>
-      <div class="empty-state">
-        <img src="/img/logo.png" alt="" width="120" height="120">
-        <h2>Здесь пока тихо…</h2>
-        <p>По вашему запросу ничего не нашлось. Попробуйте изменить формулировку или посмотрите весь каталог — там точно есть что-то живое.</p>
-        <a class="btn btn-primary" href="/catalog">Показать все товары</a>
-      </div>
-    <% } else { %>
-      <div class="product-grid">
-        <% items.forEach(function (item) { %>
-          <%- include('partials/product-card', { item: item, favIds: favIds, back: '/catalog' + (pageQuery.toString() ? '?' + pageQuery.toString() : '') }) %>
-        <% }); %>
-      </div>
-      <%- include('partials/pagination', { page: page, totalPages: totalPages, q: q, category: category, sort: sort }) %>
+  <% if (catalog.items.length) { %>
+    <div class="grid">
+      <% catalog.items.forEach(function (p, i) { %>
+        <%- include('partials/product-card', { product: p, index: i, favIds: favIds }) %>
+      <% }); %>
+    </div>
+    <% if (catalog.pages > 1) { %>
+      <nav class="pagination" aria-label="Страницы каталога">
+        <% if (catalog.page > 1) { %><a class="page-btn" href="<%= buildUrl({ page: catalog.page - 1 }) %>" aria-label="Назад"><i data-lucide="chevron-left" class="icon"></i></a><% } %>
+        <% for (let p = 1; p <= catalog.pages; p += 1) { %>
+          <% if (p === 1 || p === catalog.pages || Math.abs(p - catalog.page) <= 2) { %>
+            <a class="page-btn <%= p === catalog.page ? 'active' : '' %>" href="<%= buildUrl({ page: p }) %>"><%= p %></a>
+          <% } else if (Math.abs(p - catalog.page) === 3) { %>
+            <span class="page-gap">…</span>
+          <% } %>
+        <% } %>
+        <% if (catalog.page < catalog.pages) { %><a class="page-btn" href="<%= buildUrl({ page: catalog.page + 1 }) %>" aria-label="Вперёд"><i data-lucide="chevron-right" class="icon"></i></a><% } %>
+      </nav>
     <% } %>
-  </div>
-</section>
-
-<%- include('partials/bottom') %>
+  <% } else { %>
+    <div class="panel empty">
+      <img src="/images/mascot/zombie.webp" alt="">
+      <h3>Ничего не нашлось</h3>
+      <p>Попробуй изменить запрос или сбросить фильтры — мозги каталога уже перебирают варианты.</p>
+      <a class="btn primary" href="/catalog">Сбросить фильтры</a>
+    </div>
+  <% } %>
+</main>
+<%- include('partials/footer') %>

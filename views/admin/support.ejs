@@ -1,0 +1,50 @@
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main">
+  <%- include('../partials/flash') %>
+  <div class="sectionhead"><h2><i data-lucide="message-circle" class="icon"></i> Поддержка</h2></div>
+  <div class="admin-layout">
+    <%- include('_nav') %>
+    <div class="admin-main">
+      <form class="panel filter-inline" method="get" action="/admin/support">
+        <label class="form-field">
+          <span>Статус</span>
+          <select class="field" name="status">
+            <option value="">Все обращения</option>
+            <option value="open" <%= status === 'open' ? 'selected' : '' %>>Открытые</option>
+            <option value="closed" <%= status === 'closed' ? 'selected' : '' %>>Закрытые</option>
+          </select>
+        </label>
+        <button class="btn primary" type="submit"><i data-lucide="filter" class="icon"></i> Показать</button>
+        <% if (status) { %><a class="btn outline" href="/admin/support">Сброс</a><% } %>
+      </form>
+      <div class="panel">
+        <% if (chats.length) { %>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>#</th><th>Тема</th><th>Покупатель</th><th>Заказ</th><th>Сообщений</th><th>Статус</th><th>Обновлён</th><th></th></tr></thead>
+              <tbody>
+                <% chats.forEach(function (c) { %>
+                  <tr>
+                    <td><%= c.id %></td>
+                    <td><a class="textlink" href="/admin/support/<%= c.id %>"><b><%= c.subject %></b></a><div class="muted small"><%= c.last_message || 'Нет сообщений' %></div></td>
+                    <td><%= c.user_name || 'Гость' %><div class="muted small"><%= c.user_email || '—' %></div></td>
+                    <td><%= c.order_number ? '#' + c.order_number : '—' %></td>
+                    <td><%= c.messages_count %><% if (c.unread) { %> <span class="counter-inline"><%= c.unread %> новых</span><% } %></td>
+                    <td><span class="status-badge status-<%= c.status %>"><%= statusLabels.chat[c.status] || c.status %></span></td>
+                    <td><%= formatDateTime(c.updated_at) %></td>
+                    <td><a class="btn secondary btn-sm" href="/admin/support/<%= c.id %>"><i data-lucide="message-square" class="icon"></i> Открыть</a></td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <p class="muted">Обращений нет.</p>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../partials/footer') %>

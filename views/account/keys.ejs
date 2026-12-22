@@ -1,0 +1,43 @@
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main">
+  <%- include('../partials/flash') %>
+  <div class="breadcrumb"><a href="/">Главная</a> / <a href="/account">Кабинет</a> / <span>Мои ключи</span></div>
+  <div class="sectionhead"><h2>Мои ключи</h2></div>
+  <div class="account-layout">
+    <%- include('_nav') %>
+    <div class="account-main">
+      <div class="panel">
+        <% if (keys.length) { %>
+          <div class="keys-cabinet">
+            <% keys.forEach(function (k) { %>
+              <div class="key-card">
+                <div class="between">
+                  <div>
+                    <b><%= k.product_name %></b>
+                    <div class="muted small"><%= k.variant_title %> · заказ <a class="textlink" href="/order/<%= k.order_public_id %>"><%= k.order_number %></a></div>
+                  </div>
+                  <span class="muted small"><%= formatDate(k.created_at) %></span>
+                </div>
+                <div class="key-row">
+                  <code class="key-code"><%= k.key_code %></code>
+                  <button type="button" class="btn secondary btn-sm" data-copy="<%= k.key_code %>"><i data-lucide="copy" class="icon"></i> Копировать</button>
+                </div>
+                <% if (k.activation_instructions) { %><p class="small muted"><%= k.activation_instructions %></p><% } %>
+              </div>
+            <% }); %>
+          </div>
+        <% } else { %>
+          <div class="empty">
+            <img src="/images/mascot/zombie.webp" alt="">
+            <h3>Ключей пока нет</h3>
+            <p>После оплаты заказа цифровые коды появятся здесь и на странице заказа.</p>
+            <a class="btn primary" href="/catalog">Выбрать товар</a>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../partials/footer') %>

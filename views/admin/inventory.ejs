@@ -1,0 +1,94 @@
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main">
+  <%- include('../partials/flash') %>
+  <div class="sectionhead">
+    <h2><i data-lucide="key-round" class="icon"></i> Склад ключей</h2>
+    <span class="muted small">Режим выдачи: <b><%= deliveryMode === 'inventory' ? 'со склада (inventory)' : 'демо-генерация (demo)' %></b></span>
+  </div>
+  <div class="admin-layout">
+    <%- include('_nav') %>
+    <div class="admin-main">
+      <div class="stats-grid">
+        <% const countsMap = {}; counts.forEach(function (c) { countsMap[c.status] = c.count; }); %>
+        <div class="panel stat-card"><span class="muted small">Свободно</span><b><%= countsMap.available || 0 %></b><small class="muted">available</small></div>
+        <div class="panel stat-card"><span class="muted small">Зарезервировано</span><b><%= countsMap.reserved || 0 %></b><small class="muted">reserved</small></div>
+        <div class="panel stat-card"><span class="muted small">Выдано</span><b><%= countsMap.delivered || 0 %></b><small class="muted">delivered</small></div>
+      </div>
+
+      <div class="panel">
+        <h3>Добавить ключи</h3>
+        <p class="muted small">В режиме <code>DELIVERY_MODE=inventory</code> каждый добавленный ключ увеличивает остаток тарифа. В демо-режиме ключи хранятся на складе, но коды генерируются автоматически.</p>
+        <form class="form-stack" method="post" action="/admin/inventory">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="form-row">
+            <label class="form-field grow">
+              <span>Тариф *</span>
+              <select class="field" name="variantId" required>
+                <option value="">— выберите товар и тариф —</option>
+                <% variants.forEach(function (v) { %>
+                  <option value="<%= v.id %>" <%= String(filters.variantId) === String(v.id) ? 'selected' : '' %>><%= v.product_name %> — <%= v.title %> (свободно: <%= v.stock - v.reserved %>)</option>
+                <% }); %>
+              </select>
+            </label>
+          </div>
+          <label class="form-field">
+            <span>Ключи (по одному на строку) *</span>
+            <textarea class="field" name="keys" rows="5" placeholder="ZMB-AAAA-BBBB-CCCC&#10;ZMB-DDDD-EEEE-FFFF" required></textarea>
+          </label>
+          <div class="flex"><button class="btn primary" type="submit"><i data-lucide="plus" class="icon"></i> Добавить на склад</button></div>
+        </form>
+      </div>
+
+      <form class="panel filter-inline" method="get" action="/admin/inventory">
+        <label class="form-field grow">
+          <span>Тариф</span>
+          <select class="field" name="variantId">
+            <option value="">Все тарифы</option>
+            <% variants.forEach(function (v) { %>
+              <option value="<%= v.id %>" <%= String(filters.variantId) === String(v.id) ? 'selected' : '' %>><%= v.product_name %> — <%= v.title %></option>
+            <% }); %>
+          </select>
+        </label>
+        <label class="form-field">
+          <span>Статус</span>
+          <select class="field" name="status">
+            <option value="">Все</option>
+            <option value="available" <%= filters.status === 'available' ? 'selected' : '' %>>Свободен</option>
+            <option value="reserved" <%= filters.status === 'reserved' ? 'selected' : '' %>>Зарезервирован</option>
+            <option value="delivered" <%= filters.status === 'delivered' ? 'selected' : '' %>>Выдан</option>
+          </select>
+        </label>
+        <button class="btn primary" type="submit"><i data-lucide="filter" class="icon"></i> Применить</button>
+        <% if (filters.variantId || filters.status) { %><a class="btn outline" href="/admin/inventory">Сброс</a><% } %>
+      </form>
+
+      <div class="panel">
+        <% if (keys.length) { %>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>#</th><th>Ключ</th><th>Товар / тариф</th><th>Статус</th><th>Заказ</th><th>Добавлен</th></tr></thead>
+              <tbody>
+                <% const keyStatus = { available: 'Свободен', reserved: 'Зарезервирован', delivered: 'Выдан' }; %>
+                <% keys.forEach(function (k) { %>
+                  <tr>
+                    <td><%= k.id %></td>
+                    <td><code class="key-code"><%= k.key_code %></code></td>
+                    <td><%= k.product_name %><div class="muted small"><%= k.variant_title %></div></td>
+                    <td><span class="status-badge status-<%= k.status === 'available' ? 'fulfilled' : (k.status === 'reserved' ? 'processing' : 'paid') %>"><%= keyStatus[k.status] || k.status %></span></td>
+                    <td><%= k.order_id ? '#' + k.order_id : '—' %></td>
+                    <td><%= formatDateTime(k.created_at) %></td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <p class="muted">Ключей по выбранному фильтру нет.</p>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../partials/footer') %>

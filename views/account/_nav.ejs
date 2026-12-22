@@ -1,0 +1,23 @@
+<aside class="account-side">
+  <div class="panel account-user">
+    <div class="avatar"><%= currentUser.name.trim().slice(0, 1).toUpperCase() %></div>
+    <div>
+      <b><%= currentUser.name %></b>
+      <div class="muted small"><%= currentUser.email %></div>
+    </div>
+  </div>
+  <nav class="panel account-nav" aria-label="Личный кабинет">
+    <a href="/account" class="<%= activeTab === 'overview' ? 'active' : '' %>"><i data-lucide="user-round" class="icon"></i> Профиль</a>
+    <a href="/account/orders" class="<%= activeTab === 'orders' ? 'active' : '' %>"><i data-lucide="receipt-text" class="icon"></i> Мои заказы</a>
+    <a href="/account/keys" class="<%= activeTab === 'keys' ? 'active' : '' %>"><i data-lucide="key-round" class="icon"></i> Мои ключи</a>
+    <a href="/account/reviews" class="<%= activeTab === 'reviews' ? 'active' : '' %>"><i data-lucide="star" class="icon"></i> Мои отзывы</a>
+    <a href="/account/refunds" class="<%= activeTab === 'refunds' ? 'active' : '' %>"><i data-lucide="rotate-ccw" class="icon"></i> Возвраты</a>
+    <% if (currentUser.role === 'admin') { %>
+      <a href="/admin"><i data-lucide="shield" class="icon"></i> Админ-панель</a>
+    <% } %>
+    <form action="/logout" method="post">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button type="submit" class="logout-btn"><i data-lucide="log-out" class="icon"></i> Выйти</button>
+    </form>
+  </nav>
+</aside>

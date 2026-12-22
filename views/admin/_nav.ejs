@@ -1,0 +1,21 @@
+<aside class="admin-side">
+  <div class="panel admin-brand">
+    <div class="adv-icon"><i data-lucide="shield" class="icon"></i></div>
+    <div><b>Админ-панель</b><small class="muted"><%= currentUser.name %></small></div>
+  </div>
+  <nav class="panel account-nav" aria-label="Админ-панель">
+    <a href="/admin" class="<%= currentPath === '/admin' ? 'active' : '' %>"><i data-lucide="gauge" class="icon"></i> Обзор</a>
+    <a href="/admin/orders" class="<%= currentPath.startsWith('/admin/orders') ? 'active' : '' %>"><i data-lucide="receipt-text" class="icon"></i> Заказы</a>
+    <a href="/admin/refunds" class="<%= currentPath.startsWith('/admin/refunds') ? 'active' : '' %>"><i data-lucide="rotate-ccw" class="icon"></i> Возвраты</a>
+    <a href="/admin/products" class="<%= currentPath.startsWith('/admin/products') || currentPath.startsWith('/admin/variants') ? 'active' : '' %>"><i data-lucide="package" class="icon"></i> Товары и тарифы</a>
+    <a href="/admin/categories" class="<%= currentPath.startsWith('/admin/categories') ? 'active' : '' %>"><i data-lucide="layers" class="icon"></i> Категории</a>
+    <a href="/admin/promos" class="<%= currentPath.startsWith('/admin/promos') ? 'active' : '' %>"><i data-lucide="ticket-percent" class="icon"></i> Промокоды</a>
+    <a href="/admin/inventory" class="<%= currentPath.startsWith('/admin/inventory') ? 'active' : '' %>"><i data-lucide="key-round" class="icon"></i> Склад ключей</a>
+    <a href="/admin/users" class="<%= currentPath.startsWith('/admin/users') ? 'active' : '' %>"><i data-lucide="users" class="icon"></i> Пользователи</a>
+    <a href="/admin/reviews" class="<%= currentPath.startsWith('/admin/reviews') ? 'active' : '' %>"><i data-lucide="star" class="icon"></i> Отзывы</a>
+    <a href="/admin/support" class="<%= currentPath.startsWith('/admin/support') ? 'active' : '' %>"><i data-lucide="message-circle" class="icon"></i> Поддержка</a>
+    <a href="/admin/webhooks" class="<%= currentPath.startsWith('/admin/webhooks') ? 'active' : '' %>"><i data-lucide="webhook" class="icon"></i> Webhooks</a>
+    <a href="/admin/logs" class="<%= currentPath.startsWith('/admin/logs') ? 'active' : '' %>"><i data-lucide="scroll-text" class="icon"></i> Журнал действий</a>
+    <a href="/"><i data-lucide="store" class="icon"></i> В магазин</a>
+  </nav>
+</aside>

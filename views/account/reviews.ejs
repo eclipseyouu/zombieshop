@@ -1,0 +1,53 @@
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main">
+  <%- include('../partials/flash') %>
+  <div class="breadcrumb"><a href="/">Главная</a> / <a href="/account">Кабинет</a> / <span>Мои отзывы</span></div>
+  <div class="sectionhead"><h2>Мои отзывы</h2></div>
+  <div class="account-layout">
+    <%- include('_nav') %>
+    <div class="account-main">
+      <% if (reviews.length) { %>
+        <% reviews.forEach(function (r) { %>
+          <div class="panel review-edit">
+            <div class="between">
+              <a class="cart-name" href="/product/<%= r.product_slug %>"><%= r.product_name %></a>
+              <span class="status-badge status-<%= r.status === 'published' ? 'fulfilled' : 'cancelled' %>"><%= r.status === 'published' ? 'Опубликован' : 'Скрыт' %></span>
+            </div>
+            <form class="form-stack" method="post" action="/account/reviews/<%= r.id %>">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <div class="form-row">
+                <label class="form-field">
+                  <span>Оценка</span>
+                  <select class="field" name="rating">
+                    <% [5, 4, 3, 2, 1].forEach(function (n) { %>
+                      <option value="<%= n %>" <%= r.rating === n ? 'selected' : '' %>><%= n %> ★</option>
+                    <% }); %>
+                  </select>
+                </label>
+                <label class="form-field grow">
+                  <span>Текст отзыва</span>
+                  <textarea class="field" name="text" rows="2" minlength="10" maxlength="2000" required><%= r.text %></textarea>
+                </label>
+              </div>
+              <div class="flex">
+                <button class="btn secondary btn-sm" type="submit" name="_action" value="update"><i data-lucide="save" class="icon"></i> Сохранить</button>
+                <button class="btn outline btn-sm" type="submit" name="_action" value="delete" data-confirm="Удалить отзыв без возможности восстановления?"><i data-lucide="trash-2" class="icon"></i> Удалить</button>
+                <span class="muted small">от <%= formatDate(r.created_at) %></span>
+              </div>
+            </form>
+          </div>
+        <% }); %>
+      <% } else { %>
+        <div class="panel empty">
+          <img src="/images/mascot/zombie.webp" alt="">
+          <h3>Отзывов пока нет</h3>
+          <p>Отзывы можно оставлять на странице товара после покупки и выдачи кода.</p>
+          <a class="btn primary" href="/catalog">Перейти в каталог</a>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</main>
+<%- include('../partials/footer') %>

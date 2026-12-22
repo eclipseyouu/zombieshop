@@ -1,0 +1,39 @@
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main auth-wrap">
+  <%- include('../partials/flash') %>
+  <div class="panel auth-card">
+    <div class="auth-mascot"><img src="/images/mascot/zombie.webp" alt=""></div>
+    <h1>Регистрация</h1>
+    <p class="muted">Создайте аккаунт, чтобы заказы и цифровые коды сохранялись в личном кабинете.</p>
+    <% if (error) { %>
+      <div class="alert alert-error" role="alert"><i data-lucide="alert-triangle" class="icon"></i><span><%= error %></span></div>
+    <% } %>
+    <form class="form-stack" action="/register" method="post" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <input type="hidden" name="next" value="<%= next %>">
+      <label class="form-field">
+        <span>Имя</span>
+        <input class="field" type="text" name="name" value="<%= values.name %>" autocomplete="name" minlength="2" maxlength="60" required autofocus>
+      </label>
+      <label class="form-field">
+        <span>Email</span>
+        <input class="field" type="email" name="email" value="<%= values.email %>" autocomplete="email" required>
+      </label>
+      <label class="form-field">
+        <span>Пароль</span>
+        <input class="field" type="password" name="password" autocomplete="new-password" minlength="8" required>
+        <small class="muted">Минимум 8 символов, буквы и цифры.</small>
+      </label>
+      <label class="form-field">
+        <span>Повторите пароль</span>
+        <input class="field" type="password" name="confirmPassword" autocomplete="new-password" minlength="8" required>
+      </label>
+      <label class="check"><input type="checkbox" name="acceptTerms" value="1"> <span>Принимаю условия учебного магазина и обработку данных</span></label>
+      <button class="btn primary full" type="submit"><i data-lucide="user-plus" class="icon"></i> Создать аккаунт</button>
+    </form>
+    <p class="auth-switch">Уже есть аккаунт? <a class="textlink" href="/login<%= next && next !== '/account' ? '?next=' + encodeURIComponent(next) : '' %>">Войти</a></p>
+  </div>
+</main>
+<%- include('../partials/footer') %>

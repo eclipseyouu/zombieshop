@@ -1,0 +1,54 @@
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main">
+  <%- include('../partials/flash') %>
+  <div class="sectionhead"><h2><i data-lucide="users" class="icon"></i> Пользователи</h2></div>
+  <div class="admin-layout">
+    <%- include('_nav') %>
+    <div class="admin-main">
+      <form class="panel filter-inline" method="get" action="/admin/users">
+        <label class="form-field grow">
+          <span>Поиск по имени или email</span>
+          <input class="field" type="text" name="q" value="<%= q %>" placeholder="ivan@example.com">
+        </label>
+        <button class="btn primary" type="submit"><i data-lucide="search" class="icon"></i> Найти</button>
+        <% if (q) { %><a class="btn outline" href="/admin/users">Сброс</a><% } %>
+      </form>
+      <div class="panel">
+        <% if (users.length) { %>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>#</th><th>Пользователь</th><th>Роль</th><th>Заказы</th><th>Потрачено</th><th>Регистрация</th><th>Статус</th><th></th></tr></thead>
+              <tbody>
+                <% users.forEach(function (u) { %>
+                  <tr>
+                    <td><%= u.id %></td>
+                    <td><b><%= u.name %></b><div class="muted small"><%= u.email %></div></td>
+                    <td><%= u.role === 'admin' ? 'Администратор' : 'Покупатель' %></td>
+                    <td><%= u.orders_count %></td>
+                    <td><%= formatRub(u.total_spent) %></td>
+                    <td><%= formatDate(u.created_at) %></td>
+                    <td><span class="status-badge status-<%= u.is_blocked ? 'cancelled' : 'fulfilled' %>"><%= u.is_blocked ? 'Заблокирован' : 'Активен' %></span></td>
+                    <td>
+                      <% if (u.id !== currentUser.id) { %>
+                        <form method="post" action="/admin/users/<%= u.id %>/block" data-confirm="<%= u.is_blocked ? 'Разблокировать пользователя?' : 'Заблокировать пользователя и завершить его сессии?' %>">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                          <input type="hidden" name="blocked" value="<%= u.is_blocked ? '0' : '1' %>">
+                          <button class="btn <%= u.is_blocked ? 'secondary' : 'outline' %> btn-sm" type="submit"><i data-lucide="<%= u.is_blocked ? 'unlock' : 'ban' %>" class="icon"></i> <%= u.is_blocked ? 'Разблокировать' : 'Заблокировать' %></button>
+                        </form>
+                      <% } else { %><span class="muted small">это вы</span><% } %>
+                    </td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <p class="muted">Пользователи не найдены.</p>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../partials/footer') %>

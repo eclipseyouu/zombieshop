@@ -1,0 +1,84 @@
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main">
+  <%- include('../partials/flash') %>
+  <div class="sectionhead"><h2><i data-lucide="layers" class="icon"></i> Категории</h2></div>
+  <div class="admin-layout">
+    <%- include('_nav') %>
+    <div class="admin-main">
+      <div class="panel">
+        <h3><%= editing ? 'Редактировать категорию #' + editing.id : 'Новая категория' %></h3>
+        <form class="form-stack" method="post" action="<%= editing ? '/admin/categories/' + editing.id : '/admin/categories' %>">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="form-row">
+            <label class="form-field grow">
+              <span>Название *</span>
+              <input class="field" type="text" name="name" value="<%= values.name || '' %>" maxlength="80" required>
+            </label>
+            <label class="form-field grow">
+              <span>Slug</span>
+              <input class="field" type="text" name="slug" value="<%= values.slug || '' %>" maxlength="80" placeholder="оставьте пустым — сгенерируется">
+            </label>
+            <label class="form-field">
+              <span>Иконка lucide</span>
+              <input class="field" type="text" name="icon" value="<%= values.icon || 'gift' %>" maxlength="40">
+            </label>
+            <label class="form-field">
+              <span>Цвет</span>
+              <input class="field field-color" type="color" name="color" value="<%= values.color || '#b5f643' %>">
+            </label>
+            <label class="form-field">
+              <span>Сортировка</span>
+              <input class="field" type="number" name="sortOrder" min="0" step="1" value="<%= values.sort_order ?? values.sortOrder ?? 0 %>">
+            </label>
+          </div>
+          <label class="form-field">
+            <span>Описание</span>
+            <input class="field" type="text" name="description" value="<%= values.description || '' %>" maxlength="500">
+          </label>
+          <div class="flex">
+            <button class="btn primary" type="submit"><i data-lucide="save" class="icon"></i> <%= editing ? 'Сохранить' : 'Создать категорию' %></button>
+            <% if (editing) { %><a class="btn outline" href="/admin/categories">Отмена</a><% } %>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h3>Все категории</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>#</th><th>Название</th><th>Slug</th><th>Иконка</th><th>Товаров</th><th>Порядок</th><th></th></tr></thead>
+            <tbody>
+              <% categories.forEach(function (c) { %>
+                <tr>
+                  <td><%= c.id %></td>
+                  <td>
+                    <b><%= c.name %></b>
+                    <div class="muted small"><%= c.description || '—' %></div>
+                  </td>
+                  <td><code><%= c.slug %></code></td>
+                  <td><span class="cat-dot" style="background:<%= c.color %>"></span> <%= c.icon %></td>
+                  <td><%= c.product_count %></td>
+                  <td><%= c.sort_order %></td>
+                  <td>
+                    <div class="flex">
+                      <a class="btn secondary btn-sm" href="/admin/categories?edit=<%= c.id %>"><i data-lucide="pencil" class="icon"></i> Изменить</a>
+                      <% if (c.product_count === 0) { %>
+                        <form method="post" action="/admin/categories/<%= c.id %>/delete" data-confirm="Удалить категорию «<%= c.name %>»?">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                          <button class="btn outline btn-sm" type="submit"><i data-lucide="trash-2" class="icon"></i></button>
+                        </form>
+                      <% } %>
+                    </div>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../partials/footer') %>

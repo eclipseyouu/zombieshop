@@ -1,31 +1,18 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <% const desc = (typeof description !== 'undefined' && description) ? description : 'ZombieShop — авторский магазин цифровых подписок: ИИ-сервисы, музыка, игры и творческие инструменты. Мгновенная выдача кодов, оплата через защищённый шлюз, возврат по заявке.'; %>
-  <title><%= title %> · ZombieShop</title>
-  <meta name="description" content="<%= desc %>">
-  <link rel="canonical" href="<%= canonicalUrl %>">
-  <meta name="theme-color" content="#0a0d09">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="ZombieShop">
-  <meta property="og:locale" content="ru_RU">
-  <meta property="og:title" content="<%= title %> · ZombieShop">
-  <meta property="og:description" content="<%= desc %>">
-  <meta property="og:url" content="<%= canonicalUrl %>">
-  <meta property="og:image" content="<%= baseUrl %>/img/logo-192.png">
-  <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
-  <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
-  <link rel="preload" href="/fonts/russo-one-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/rubik-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <script>document.documentElement.className += ' js';</script>
-  <link rel="stylesheet" href="/css/fonts.css">
-  <link rel="stylesheet" href="/css/style.css">
-  <link rel="stylesheet" href="/css/pages.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090b09">
+  <meta name="description" content="<%= metaDescription || '' %>">
   <meta name="csrf-token" content="<%= csrfToken %>">
-  <% if (typeof jsonLd !== 'undefined' && jsonLd) { %><script type="application/ld+json"><%- JSON.stringify(jsonLd).replace(/</g, '\\u003c') %></script><% } %>
+  <% if (!indexingEnabled) { %><meta name="robots" content="noindex, nofollow"><% } %>
+  <title><%= title || 'ZombieShop' %></title>
+  <link rel="icon" href="/favicon/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="/favicon/favicon-32.png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/favicon/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/fonts.css">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="/js/lucide.min.js" defer></script>
+  <script src="/js/app.js" defer></script>
 </head>
-<body class="<%= typeof bodyClass !== 'undefined' && bodyClass ? bodyClass : '' %>">
-  <a class="skip-link" href="#main">Перейти к содержимому</a>

@@ -1,28 +1,34 @@
-import 'dotenv/config';
-import { loadConfig, createRuntime } from './runtime.js';
+import { createConfig } from './config.js';
 import { createApp } from './app.js';
-import { seedDatabase } from './seed.js';
+import { createLogger } from './utils/logger.js';
+import { createScheduler } from './jobs/scheduler.js';
 
-const config = loadConfig();
-const rt = createRuntime(config);
+const config = createConfig(process.env);
+const logger = createLogger('zombieshop');
+const { app, services, db } = createApp({ config, logger });
+const scheduler = createScheduler({ orderService: services.orderService, sessions: services.sessionsRepo, logger });
+scheduler.start();
 
-const productsCount = Number(rt.db.prepare('SELECT COUNT(*) AS c FROM products').get().c);
-if (productsCount === 0) {
-  seedDatabase(rt.db);
-  console.log('[zombieshop] база была пустой — добавлены демо-каталог и пользователи');
-}
-
-const app = createApp(rt);
 const server = app.listen(config.port, () => {
-  console.log(`[zombieshop] магазин запущен: ${config.baseUrl}`);
-  console.log(`[zombieshop] платёжный провайдер: ${rt.payments.provider}`);
+  logger.info('server.started', {
+    url: config.appUrl,
+    port: config.port,
+    provider: config.paymentProvider,
+    gateway: config.zombiePay.url,
+    deliveryMode: config.deliveryMode,
+    nodeEnv: config.nodeEnv
+  });
 });
 
-const shutdown = () => {
+function shutdown(signal) {
+  logger.info('server.stopping', { signal });
+  scheduler.stop();
   server.close(() => {
-    try { rt.db.close(); } catch { /* ignore */ }
+    try { db.close(); } catch { /* ignore */ }
     process.exit(0);
   });
-};
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
+  setTimeout(() => process.exit(1), 5000).unref();
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));

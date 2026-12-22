@@ -1,42 +1,42 @@
-﻿<footer class="site-footer">
-  <div class="container footer-grid">
-    <div class="footer-brand">
-      <a class="brand" href="/" aria-label="ZombieShop — на главную">
-        <img class="brand-logo" src="/img/logo.png" alt="" width="44" height="44">
-        <span class="brand-name">Zombie<span>Shop</span></span>
-      </a>
-      <p>Цифровые подписки для тех, кто хочет больше возможностей за меньшие деньги. Коды приходят сразу после оплаты — без ожидания и лишней бюрократии.</p>
-      <div class="pay-badges" aria-label="Способы оплаты">
-        <span class="pay-badge">ZombiePay</span>
-        <span class="pay-badge">МИР</span>
-        <span class="pay-badge">Visa</span>
-        <span class="pay-badge">Mastercard</span>
+<footer>
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="logo" href="/">
+          <span class="logoface"><img src="/images/mascot/zombie.webp" alt=""></span>
+          <span class="logo-text">Zombie<span>Shop</span></span>
+        </a>
+        <p>Оживи свой цифровой мир. Подписки, игры и подарочные сертификаты в одном месте.</p>
+      </div>
+      <div>
+        <h4>Магазин</h4>
+        <a href="/catalog">Все товары</a>
+        <a href="/catalog?category=ai">ИИ-подписки</a>
+        <a href="/catalog?category=games">Игры и Steam</a>
+        <a href="/favorites">Избранное</a>
+      </div>
+      <div>
+        <h4>Покупателям</h4>
+        <a href="/account/orders">Мои покупки</a>
+        <a href="/#how">Как купить?</a>
+        <a href="/#faq">Частые вопросы</a>
+        <a href="/support">Поддержка</a>
+      </div>
+      <div>
+        <h4>Информация</h4>
+        <a href="/docs/user-guide">Руководство покупателя</a>
+        <a href="/docs/api">Оплата и API</a>
+        <a href="/docs/security">Безопасность</a>
+        <a href="/docs/deployment">Запуск и эксплуатация</a>
       </div>
     </div>
-    <nav class="footer-col" aria-label="Магазин">
-      <h3>Магазин</h3>
-      <a href="/catalog">Каталог</a>
-      <a href="/cart">Корзина</a>
-      <a href="/favorites">Избранное</a>
-      <a href="/account">Личный кабинет</a>
-    </nav>
-    <nav class="footer-col" aria-label="Документация">
-      <h3>Документация</h3>
-      <a href="/docs/architecture">Архитектура и запуск</a>
-      <a href="/docs/integration">Платёжный модуль</a>
-      <a href="/docs/testing">Протокол тестирования</a>
-      <a href="/docs/debug-report">Отчёт об отладке</a>
-      <a href="/docs/interface">Интерфейс и дизайн</a>
-    </nav>
-    <div class="footer-col">
-      <h3>Поддержка</h3>
-      <p>Отвечаем в чате: подскажем, поможем с оплатой и возвратом.</p>
-      <button class="btn btn-outline btn-sm" type="button" data-chat-open>Открыть чат</button>
-      <p class="footer-note">Демо-вход: <code>demo@zombieshop.ru</code> / <code>zombie123</code></p>
+    <div class="copyright between">
+      <span>© <%= currentYear %> ZombieShop. Учебный проект.</span>
+      <span>Демонстрационный режим · Реальные списания отключены</span>
+      <span>Powered by <b class="green">ZombiePay</b></span>
     </div>
   </div>
-  <div class="container footer-bottom">
-    <p>© <%= year %> ZombieShop. Учебный проект — курсовая работа.</p>
-    <p>Оплата проходит через тестовый шлюз ZombiePay, реальные деньги не списываются.</p>
-  </div>
 </footer>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+</body>
+</html>

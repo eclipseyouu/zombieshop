@@ -1,0 +1,96 @@
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main">
+  <%- include('../partials/flash') %>
+  <div class="breadcrumb"><a href="/admin">Админ-панель</a> / <a href="/admin/promos">Промокоды</a> / <span><%= promoId ? 'Редактирование' : 'Новый промокод' %></span></div>
+  <div class="sectionhead"><h2><%= promoId ? 'Промокод ' + values.code : 'Новый промокод' %></h2></div>
+  <div class="admin-layout">
+    <%- include('_nav') %>
+    <div class="admin-main">
+      <% if (error) { %><div class="alert alert-error" role="alert"><i data-lucide="alert-triangle" class="icon"></i><span><%= error %></span></div><% } %>
+      <form class="panel form-stack" method="post" action="<%= promoId ? '/admin/promos/' + promoId : '/admin/promos' %>">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="form-row">
+          <label class="form-field grow">
+            <span>Код *</span>
+            <input class="field" type="text" name="code" value="<%= values.code || '' %>" maxlength="30" placeholder="BRAINS10" required>
+            <small class="muted">3–30 латинских букв, цифр, дефис или подчёркивание. Будет приведён к верхнему регистру.</small>
+          </label>
+          <label class="form-field">
+            <span>Тип скидки</span>
+            <select class="field" name="discountType">
+              <option value="percent" <%= values.discountType !== 'fixed' ? 'selected' : '' %>>Процент</option>
+              <option value="fixed" <%= values.discountType === 'fixed' ? 'selected' : '' %>>Фиксированная сумма, ₽</option>
+            </select>
+          </label>
+          <label class="form-field">
+            <span>Размер скидки *</span>
+            <input class="field" type="number" name="value" min="1" step="0.01" value="<%= values.value %>" required>
+            <small class="muted">Для процента — целое 1–90, для фиксированной — рубли.</small>
+          </label>
+          <label class="form-field">
+            <span>Минимальная сумма заказа, ₽</span>
+            <input class="field" type="number" name="minOrderAmount" min="0" step="0.01" value="<%= values.minOrderAmount %>">
+          </label>
+        </div>
+        <div class="form-row">
+          <label class="form-field">
+            <span>Начало действия</span>
+            <input class="field" type="date" name="startsAt" value="<%= values.startsAt || '' %>">
+          </label>
+          <label class="form-field">
+            <span>Окончание действия</span>
+            <input class="field" type="date" name="endsAt" value="<%= values.endsAt || '' %>">
+          </label>
+          <label class="form-field">
+            <span>Лимит использований</span>
+            <input class="field" type="number" name="maxUses" min="1" step="1" value="<%= values.maxUses ?? '' %>" placeholder="без лимита">
+          </label>
+          <label class="form-field">
+            <span>Лимит на пользователя</span>
+            <input class="field" type="number" name="maxUsesPerUser" min="1" step="1" value="<%= values.maxUsesPerUser ?? '' %>" placeholder="без лимита">
+          </label>
+          <label class="form-field">
+            <span>Статус</span>
+            <select class="field" name="isActive">
+              <option value="1" <%= values.isActive ? 'selected' : '' %>>Активен</option>
+              <option value="0" <%= !values.isActive ? 'selected' : '' %>>Отключён</option>
+            </select>
+          </label>
+        </div>
+        <div class="flex">
+          <button class="btn primary" type="submit"><i data-lucide="save" class="icon"></i> <%= promoId ? 'Сохранить' : 'Создать промокод' %></button>
+          <a class="btn outline" href="/admin/promos">Назад к списку</a>
+        </div>
+      </form>
+
+      <% if (promoId) { %>
+        <div class="panel">
+          <h3>История применений</h3>
+          <% if (usages && usages.length) { %>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Заказ</th><th>Покупатель</th><th>Скидка</th><th>Статус</th><th>Дата</th></tr></thead>
+                <tbody>
+                  <% usages.forEach(function (u) { %>
+                    <tr>
+                      <td><a class="textlink" href="/admin/orders/<%= u.order_id %>"><%= u.order_number || ('#' + u.order_id) %></a> <span class="muted small"><%= statusLabels.order[u.order_status] || u.order_status %></span></td>
+                      <td><%= u.email || '—' %></td>
+                      <td><%= formatRub(u.discount_amount) %></td>
+                      <td><%= u.status %></td>
+                      <td><%= formatDateTime(u.created_at) %></td>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          <% } else { %>
+            <p class="muted small">Промокод ещё не применялся.</p>
+          <% } %>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</main>
+<%- include('../partials/footer') %>

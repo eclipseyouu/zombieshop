@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %></title>
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <link rel="stylesheet" href="/gateway-static/gateway.css">
+  <link rel="icon" href="/images/mascot/zombie.png">
+</head>
+<body class="gw-body">
+  <header class="gw-top">
+    <a class="gw-brand" href="/">
+      <span class="gw-brand-mark">Z</span>
+      <span>Zombie<b>Pay</b></span>
+    </a>
+    <nav class="gw-nav"><span class="gw-badge">sandbox</span></nav>
+  </header>
+  <main class="gw-main gw-main--checkout">
+    <section class="gw-pay-card gw-pay-card--message">
+      <span class="gw-eyebrow">ZombiePay</span>
+      <h1><%= title %></h1>
+      <p class="gw-status-text"><%= typeof message !== 'undefined' ? message : 'Проверьте ссылку на оплату или вернитесь в магазин и создайте новый платёж.' %></p>
+      <a class="gw-btn gw-btn--primary" href="/">На главную шлюза</a>
+    </section>
+  </main>
+  <footer class="gw-footer"><span>ZombiePay Sandbox</span></footer>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main">
+  <%- include('../partials/flash') %>
+  <div class="sectionhead">
+    <h2><i data-lucide="package" class="icon"></i> Товары</h2>
+    <a class="btn primary" href="/admin/products/new"><i data-lucide="plus" class="icon"></i> Новый товар</a>
+  </div>
+  <div class="admin-layout">
+    <%- include('_nav') %>
+    <div class="admin-main">
+      <form class="panel filter-inline" method="get" action="/admin/products">
+        <label class="form-field">
+          <span>Категория</span>
+          <select class="field" name="category">
+            <option value="">Все категории</option>
+            <% categories.forEach(function (c) { %>
+              <option value="<%= c.id %>" <%= Number(filters.categoryId) === c.id ? 'selected' : '' %>><%= c.name %> (<%= c.product_count %>)</option>
+            <% }); %>
+          </select>
+        </label>
+        <label class="form-field">
+          <span>Статус</span>
+          <select class="field" name="active">
+            <option value="">Все</option>
+            <option value="1" <%= filters.active === '1' ? 'selected' : '' %>>Активные</option>
+            <option value="0" <%= filters.active === '0' ? 'selected' : '' %>>Скрытые</option>
+          </select>
+        </label>
+        <label class="form-field grow">
+          <span>Поиск</span>
+          <input class="field" type="text" name="q" value="<%= filters.q %>" placeholder="Название или slug">
+        </label>
+        <button class="btn primary" type="submit"><i data-lucide="search" class="icon"></i> Найти</button>
+        <% if (filters.q || filters.categoryId || filters.active) { %><a class="btn outline" href="/admin/products">Сброс</a><% } %>
+      </form>
+
+      <div class="panel">
+        <% if (items.length) { %>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Товар</th><th>Категория</th><th>Тарифы</th><th>Цена от</th><th>Остаток</th><th>Статус</th><th></th></tr></thead>
+              <tbody>
+                <% items.forEach(function (p) { %>
+                  <tr>
+                    <td>
+                      <a class="textlink" href="/admin/products/<%= p.id %>/edit"><b><%= p.name %></b></a>
+                      <div class="muted small"><code><%= p.slug %></code><%= p.is_hit ? ' · хит' : '' %><%= p.is_new ? ' · новинка' : '' %></div>
+                    </td>
+                    <td><%= p.category_name %></td>
+                    <td><%= p.variantsCount %></td>
+                    <td><%= p.minPrice !== null ? formatRub(p.minPrice) : '—' %></td>
+                    <td><b class="<%= p.totalAvailable <= 0 ? 'danger' : '' %>"><%= p.totalAvailable %></b></td>
+                    <td><span class="status-badge status-<%= p.is_active ? 'fulfilled' : 'cancelled' %>"><%= p.is_active ? 'Активен' : 'Скрыт' %></span></td>
+                    <td>
+                      <div class="flex">
+                        <a class="btn secondary btn-sm" href="/admin/products/<%= p.id %>/edit"><i data-lucide="pencil" class="icon"></i> Изменить</a>
+                        <form method="post" action="/admin/products/<%= p.id %>/toggle">
+                          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                          <button class="btn outline btn-sm" type="submit"><i data-lucide="<%= p.is_active ? 'eye-off' : 'eye' %>" class="icon"></i> <%= p.is_active ? 'Скрыть' : 'Включить' %></button>
+                        </form>
+                      </div>
+                    </td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <p class="muted">Товары не найдены.</p>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../partials/footer') %>

@@ -1,0 +1,41 @@
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main">
+  <%- include('../partials/flash') %>
+  <div class="breadcrumb"><a href="/">Главная</a> / <a href="/account">Кабинет</a> / <span>Возвраты</span></div>
+  <div class="sectionhead"><h2>Мои возвраты</h2></div>
+  <div class="account-layout">
+    <%- include('_nav') %>
+    <div class="account-main">
+      <div class="panel">
+        <% if (requests.length) { %>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>№</th><th>Заказ</th><th>Дата</th><th>Статус</th><th>Комментарий</th></tr></thead>
+              <tbody>
+                <% requests.forEach(function (r) { %>
+                  <tr>
+                    <td>#<%= r.id %></td>
+                    <td><a class="textlink" href="/order/<%= r.order_public_id %>"><%= r.order_number %></a></td>
+                    <td><%= formatDateTime(r.created_at) %></td>
+                    <td><span class="status-badge status-<%= r.status %>"><%= statusLabels.refundRequest[r.status] || r.status %></span></td>
+                    <td class="small"><%= r.admin_comment || r.comment || '—' %></td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <div class="empty">
+            <img src="/images/mascot/zombie.webp" alt="">
+            <h3>Заявок на возврат нет</h3>
+            <p>Если с оплаченным заказом что-то пошло не так, откройте заказ и запросите возврат.</p>
+            <a class="btn primary" href="/account/orders">Мои заказы</a>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../partials/footer') %>

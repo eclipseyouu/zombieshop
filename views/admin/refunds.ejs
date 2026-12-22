@@ -1,0 +1,99 @@
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main">
+  <%- include('../partials/flash') %>
+  <div class="sectionhead"><h2><i data-lucide="rotate-ccw" class="icon"></i> Возвраты</h2></div>
+  <div class="admin-layout">
+    <%- include('_nav') %>
+    <div class="admin-main">
+      <div class="panel">
+        <div class="between">
+          <h3>Заявки покупателей</h3>
+          <form class="filter-inline compact" method="get" action="/admin/refunds">
+            <select class="field" name="status" aria-label="Фильтр по статусу">
+              <option value="">Все статусы</option>
+              <option value="pending" <%= status === 'pending' ? 'selected' : '' %>>Ожидают решения</option>
+              <option value="approved" <%= status === 'approved' ? 'selected' : '' %>>Одобрены</option>
+              <option value="rejected" <%= status === 'rejected' ? 'selected' : '' %>>Отклонены</option>
+            </select>
+            <button class="btn secondary btn-sm" type="submit"><i data-lucide="filter" class="icon"></i> Фильтр</button>
+          </form>
+        </div>
+        <% if (requests.length) { %>
+          <div class="refund-list">
+            <% requests.forEach(function (r) { %>
+              <div class="refund-card">
+                <div class="between">
+                  <div>
+                    <b>Заявка #<%= r.id %> · заказ <a class="textlink" href="/admin/orders/<%= r.order_id %>"><%= r.order_number %></a></b>
+                    <div class="muted small"><%= r.user_name || 'Гость' %> · <%= r.user_email || r.email %> · <%= formatDateTime(r.created_at) %></div>
+                  </div>
+                  <div class="flex">
+                    <b><%= formatRub(r.order_total) %></b>
+                    <span class="status-badge status-<%= r.status %>"><%= statusLabels.refundRequest[r.status] || r.status %></span>
+                  </div>
+                </div>
+                <p class="small"><b>Причина:</b> <%= refundReasons[r.reason_code] || r.reason_code %></p>
+                <% if (r.comment) { %><p class="small"><b>Комментарий:</b> <%= r.comment %></p><% } %>
+                <% if (r.admin_comment) { %><p class="small"><b>Решение:</b> <%= r.admin_comment %></p><% } %>
+                <% if (r.status === 'pending') { %>
+                  <div class="admin-two-col">
+                    <form class="form-stack" method="post" action="/admin/refunds/<%= r.id %>/approve">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <label class="form-field">
+                        <span>Комментарий к одобрению</span>
+                        <input class="field" type="text" name="adminComment" maxlength="1000" placeholder="Необязательно">
+                      </label>
+                      <label class="check"><input type="checkbox" name="simulateFailure" value="1"> <span>Смоделировать ошибку провайдера</span></label>
+                      <button class="btn primary" type="submit" data-confirm="Одобрить возврат и вернуть деньги через провайдера?"><i data-lucide="check" class="icon"></i> Одобрить возврат</button>
+                    </form>
+                    <form class="form-stack" method="post" action="/admin/refunds/<%= r.id %>/reject">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <label class="form-field">
+                        <span>Причина отказа</span>
+                        <input class="field" type="text" name="adminComment" maxlength="1000" placeholder="Например, код уже активирован">
+                      </label>
+                      <button class="btn outline" type="submit" data-confirm="Отклонить заявку на возврат?"><i data-lucide="x" class="icon"></i> Отклонить</button>
+                    </form>
+                  </div>
+                <% } else { %>
+                  <div class="muted small">Обработана: <%= r.resolved_at ? formatDateTime(r.resolved_at) : '—' %><%= r.resolved_by_name ? ' · ' + r.resolved_by_name : '' %></div>
+                <% } %>
+              </div>
+            <% }); %>
+          </div>
+        <% } else { %>
+          <p class="muted">Заявок на возврат нет.</p>
+        <% } %>
+      </div>
+
+      <div class="panel">
+        <h3>Операции возврата у провайдера</h3>
+        <% if (refunds.length) { %>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>ID</th><th>Заказ</th><th>Провайдер</th><th>Статус</th><th>Сумма</th><th>Создан</th><th>Ошибка</th></tr></thead>
+              <tbody>
+                <% refunds.forEach(function (rf) { %>
+                  <tr>
+                    <td>#<%= rf.id %></td>
+                    <td><a class="textlink" href="/admin/orders/<%= rf.order_id %>"><%= rf.order_number %></a></td>
+                    <td><%= rf.provider %><div class="muted small"><code><%= rf.provider_refund_id || '—' %></code></div></td>
+                    <td><span class="status-badge status-<%= rf.status %>"><%= statusLabels.refund[rf.status] || rf.status %></span></td>
+                    <td><%= formatRub(rf.amount) %></td>
+                    <td><%= formatDateTime(rf.created_at) %></td>
+                    <td class="small"><%= rf.error_message || '—' %></td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <p class="muted small">Возвратов через провайдера ещё не было.</p>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../partials/footer') %>

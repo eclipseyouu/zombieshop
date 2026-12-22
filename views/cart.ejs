@@ -1,98 +1,113 @@
-<%- include('partials/top') %>
-
-<section class="page-hero page-hero-sm">
-  <div class="container">
-    <nav class="breadcrumbs" aria-label="Хлебные крошки">
-      <a href="/">Главная</a><span aria-hidden="true">/</span><span aria-current="page">Корзина</span>
-    </nav>
-    <h1>Корзина <span class="count-pill"><%= cart.count %></span></h1>
+<%- include('partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('partials/header') %>
+<main class="wrap page-main" data-cart-page>
+  <%- include('partials/flash') %>
+  <div class="breadcrumb"><a href="/">Главная</a> / <span>Корзина</span></div>
+  <div class="sectionhead">
+    <h2><i data-lucide="shopping-bag" class="icon"></i> Корзина</h2>
+    <% if (cart.items.length) { %>
+      <button class="textlink" type="button" data-cart-clear><i data-lucide="trash-2" class="icon"></i> Очистить</button>
+    <% } %>
   </div>
-</section>
 
-<section class="cart-section">
-  <div class="container">
-    <% if (cart.items.length === 0) { %>
-      <div class="empty-state">
-        <img src="/img/logo.png" alt="" width="132" height="132">
-        <h2>В корзине пока тихо…</h2>
-        <p>Зомби не съели ваши товары — вы просто ещё ничего не выбрали. Загляните в каталог: там есть подписки на любой вкус.</p>
-        <a class="btn btn-primary btn-lg" href="/catalog">Перейти в каталог</a>
+  <% if (cart.issues.length) { %>
+    <div class="alert alert-warning" role="alert">
+      <i data-lucide="alert-triangle" class="icon"></i>
+      <div>
+        <% cart.issues.forEach(function (issue) { %><p><%= issue %></p><% }); %>
       </div>
-    <% } else { %>
-      <div class="cart-layout">
-        <div class="cart-items">
-          <% cart.items.forEach(function (item) { %>
-            <article class="cart-item" data-reveal>
-              <a class="cart-cover" href="/product/<%= item.productSlug %>" aria-label="<%= item.productTitle %>">
-                <img src="<%= item.cover %>" alt="<%= item.productTitle %>" width="120" height="80" loading="lazy">
-              </a>
-              <div class="cart-info">
-                <h2><a href="/product/<%= item.productSlug %>"><%= item.productTitle %></a></h2>
-                <p class="cart-variant">Тариф: <strong><%= item.variantLabel %></strong></p>
-                <p class="cart-unit"><%= fmt.price(item.priceKopecks) %> за шт.
-                  <% if (item.oldPriceKopecks && item.oldPriceKopecks > item.priceKopecks) { %><span class="price-old"><%= fmt.price(item.oldPriceKopecks) %></span><% } %>
-                </p>
+    </div>
+  <% } %>
+
+  <% if (cart.items.length) { %>
+    <div class="cart-layout">
+      <div class="cart-list panel">
+        <% cart.items.forEach(function (item) { %>
+          <div class="cart-row <%= item.isAvailable ? '' : 'unavailable' %>" data-cart-item="<%= item.id %>">
+            <a class="cover cart-cover" href="/product/<%= item.productSlug %>" style="--c1:<%= item.color1 %>;--c2:<%= item.color2 %>">
+              <div class="brandmark">
+                <% if (item.brand_key) { %>
+                  <img src="/images/logos/<%= item.brand_key %>.svg" alt="">
+                <% } else { %>
+                  <strong><%= item.brandMark || item.productName.slice(0, 2).toUpperCase() %></strong>
+                <% } %>
               </div>
-              <form class="qty-stepper" action="/cart/qty" method="post" data-qty data-autosubmit-form>
-                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                <input type="hidden" name="variantId" value="<%= item.variantId %>">
-                <button type="button" class="qty-btn" data-qty-step="-1" aria-label="Уменьшить количество">−</button>
-                <label class="sr-only" for="qty<%= item.variantId %>">Количество</label>
-                <input id="qty<%= item.variantId %>" type="number" name="qty" value="<%= item.qty %>" min="1" max="<%= Math.min(10, item.stock) %>" inputmode="numeric" data-autosubmit>
-                <button type="button" class="qty-btn" data-qty-step="1" aria-label="Увеличить количество">+</button>
-                <noscript><button class="btn btn-ghost btn-sm" type="submit">Обновить</button></noscript>
-              </form>
-              <div class="cart-line-total"><%= fmt.price(item.lineTotal) %></div>
-              <form action="/cart/remove" method="post" class="cart-remove-form">
-                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                <input type="hidden" name="variantId" value="<%= item.variantId %>">
-                <button type="submit" class="icon-btn icon-btn-danger" aria-label="Убрать «<%= item.productTitle %>» из корзины" title="Убрать из корзины">
-                  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2m-8 0l1 13h8l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                </button>
-              </form>
-            </article>
-          <% }); %>
-          <a class="link-more back-link" href="/catalog">← Продолжить покупки</a>
-        </div>
+            </a>
+            <div class="cart-info">
+              <a class="cart-name" href="/product/<%= item.productSlug %>"><%= item.productName %></a>
+              <div class="muted small"><%= item.variantTitle %> · <%= item.categoryName %></div>
+              <div class="cart-line-price">
+                <%= formatRub(item.price) %>
+                <% if (item.oldPrice) { %><span class="old"><%= formatRub(item.oldPrice) %></span><% } %>
+              </div>
+              <% if (!item.isAvailable) { %>
+                <div class="stock-warn">Товар недоступен и не учитывается в сумме</div>
+              <% } else if (item.stockExceeded) { %>
+                <div class="stock-warn">В наличии только <%= item.available %> шт. — в заказ войдёт <%= item.billableQuantity %> шт.</div>
+              <% } %>
+            </div>
+            <div class="cart-controls">
+              <div class="qty-control" role="group" aria-label="Количество">
+                <button type="button" data-cart-dec="<%= item.id %>" data-qty="<%= item.quantity %>" aria-label="Уменьшить">−</button>
+                <input type="number" min="1" max="<%= Math.max(1, item.available) %>" value="<%= item.quantity %>" data-cart-qty-input="<%= item.id %>" aria-label="Количество товара">
+                <button type="button" data-cart-inc="<%= item.id %>" data-qty="<%= item.quantity %>" aria-label="Увеличить">+</button>
+              </div>
+              <div class="cart-line-total"><%= formatRub(item.lineTotal) %></div>
+              <button type="button" class="iconbtn cart-remove" data-cart-remove="<%= item.id %>" aria-label="Удалить товар"><i data-lucide="trash-2" class="icon"></i></button>
+            </div>
+          </div>
+        <% }); %>
+      </div>
 
-        <aside class="summary-card" aria-label="Итоги заказа">
-          <h2>Итого</h2>
-          <dl class="summary-rows">
-            <div><dt>Товары (<%= cart.count %> шт.)</dt><dd><%= fmt.price(cart.subtotal) %></dd></div>
-            <% if (cart.discount > 0) { %>
-              <div class="row-discount"><dt>Скидка по промокоду <code><%= cart.promo.code %></code></dt><dd>−<%= fmt.price(cart.discount) %></dd></div>
-            <% } %>
-            <div class="row-total"><dt>К оплате</dt><dd><%= fmt.price(cart.total) %></dd></div>
-          </dl>
+      <aside class="cart-side">
+        <div class="panel summary">
+          <h3>Итого</h3>
+          <div class="summary-row"><span>Товары (<%= cart.count %>)</span><b><%= formatRub(cart.subtotal) %></b></div>
+          <% if (cart.discount > 0) { %>
+            <div class="summary-row discount"><span>Скидка <%= cart.promoCode %></span><b>−<%= formatRub(cart.discount) %></b></div>
+          <% } %>
+          <div class="summary-row total"><span>К оплате</span><b><%= formatRub(cart.total) %></b></div>
 
-          <% if (cart.promo.valid) { %>
-            <div class="promo-applied">
-              <span>Промокод <strong><%= cart.promo.code %></strong> применён</span>
-              <form action="/cart/promo/remove" method="post">
-                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                <input type="hidden" name="back" value="/cart">
-                <button class="link-btn" type="submit">убрать</button>
-              </form>
+          <% if (cart.promo && cart.promo.valid) { %>
+            <div class="promo-applied between">
+              <span><i data-lucide="ticket-percent" class="icon"></i> <%= cart.promo.code %> применён</span>
+              <button type="button" class="link-danger" data-cart-remove-promo>Убрать</button>
             </div>
           <% } else { %>
-            <form class="promo-form" action="/cart/promo" method="post">
-              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <input type="hidden" name="back" value="/cart">
-              <label for="promoCode">Промокод</label>
-              <div class="promo-row">
-                <input id="promoCode" type="text" name="code" placeholder="Например, BRAINS10" maxlength="24" autocomplete="off" value="<%= cart.promo.code %>">
-                <button class="btn btn-outline btn-sm" type="submit">Применить</button>
-              </div>
-              <% if (cart.promo.error) { %><p class="field-error" role="alert"><%= cart.promo.error %></p><% } %>
+            <form class="promo-form" data-promo-form>
+              <label class="form-field">
+                <span>Промокод</span>
+                <div class="promo-input-row">
+                  <input class="field" name="code" value="<%= cart.promoCode || '' %>" placeholder="Например, BRAINS10" autocomplete="off" maxlength="30">
+                  <button class="btn secondary" type="submit">Применить</button>
+                </div>
+              </label>
+              <% if (cart.promo && !cart.promo.valid) { %><div class="field-error"><%= cart.promo.message %></div><% } %>
             </form>
           <% } %>
 
-          <a class="btn btn-primary btn-lg btn-block" href="/checkout">Оформить заказ</a>
-          <p class="summary-note">Оплата проходит на защищённой странице шлюза. После подтверждения коды появятся на странице заказа.</p>
-        </aside>
-      </div>
-    <% } %>
-  </div>
-</section>
-
-<%- include('partials/bottom') %>
+          <% if (cart.hasBlockingIssues) { %>
+            <button class="btn primary full" type="button" disabled>Оформить заказ</button>
+            <p class="small muted">Исправьте количество или удалите недоступные товары, чтобы перейти к оформлению.</p>
+          <% } else { %>
+            <a class="btn primary full" href="/checkout">Оформить заказ <i data-lucide="arrow-right" class="icon"></i></a>
+          <% } %>
+          <p class="summary-note"><i data-lucide="shield-check" class="icon"></i> Оплата через тестовый шлюз ZombiePay. Реальные деньги не списываются.</p>
+        </div>
+        <div class="panel promo-hint">
+          <b><i data-lucide="sparkles" class="icon"></i> Промокоды</b>
+          <p><code>BRAINS10</code> — 10% от 500 ₽<br><code>ZOMBIE500</code> — −500 ₽ от 2 000 ₽<br><code>SLIME15</code> — 15% от 3 000 ₽</p>
+        </div>
+      </aside>
+    </div>
+  <% } else { %>
+    <div class="panel empty">
+      <img src="/images/mascot/zombie.webp" alt="">
+      <h3>Корзина пуста</h3>
+      <p>Самое время найти что-нибудь полезное в каталоге — от ИИ-подписок до подарочных сертификатов.</p>
+      <a class="btn primary" href="/catalog"><i data-lucide="layout-grid" class="icon"></i> В каталог</a>
+    </div>
+  <% } %>
+</main>
+<%- include('partials/footer') %>

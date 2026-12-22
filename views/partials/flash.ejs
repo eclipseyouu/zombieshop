@@ -1,7 +1,11 @@
-<% if (flash) { %>
-<div class="flash flash-<%= flash.type %>" role="<%= flash.type === 'error' ? 'alert' : 'status' %>" data-flash>
-  <span class="flash-icon" aria-hidden="true"><%= flash.type === 'ok' ? '✓' : flash.type === 'error' ? '!' : 'i' %></span>
-  <span class="flash-text"><%= flash.message %></span>
-  <button type="button" class="flash-close" aria-label="Скрыть уведомление" data-flash-close>×</button>
-</div>
+<% if (flashes && flashes.length) { %>
+  <div class="wrap flash-stack" role="status" aria-live="polite">
+    <% flashes.forEach(function (f) { %>
+      <div class="alert <%= f.type === 'success' ? 'alert-success' : 'alert-error' %>" data-flash>
+        <i data-lucide="<%= f.type === 'success' ? 'check-circle-2' : 'alert-triangle' %>" class="icon"></i>
+        <span><%= f.message %></span>
+        <button type="button" class="alert-close" data-dismiss-flash aria-label="Закрыть"><i data-lucide="x" class="icon"></i></button>
+      </div>
+    <% }); %>
+  </div>
 <% } %>

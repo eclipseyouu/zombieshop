@@ -1,0 +1,18 @@
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main">
+  <div class="breadcrumb"><a href="/">Главная</a> / <a href="/docs">Документация</a> / <span><%= currentDoc.title %></span></div>
+  <div class="docs-layout">
+    <aside class="panel docs-nav">
+      <b>Разделы</b>
+      <% pages.forEach(function (p) { %>
+        <a href="/docs/<%= p.slug %>" class="<%= p.slug === currentDoc.slug ? 'active' : '' %>"><%= p.title %></a>
+      <% }); %>
+    </aside>
+    <article class="panel docs-content">
+      <%- contentHtml %>
+    </article>
+  </div>
+</main>
+<%- include('../partials/footer') %>

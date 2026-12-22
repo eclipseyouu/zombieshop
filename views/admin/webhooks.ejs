@@ -1,45 +1,65 @@
-<%- include('../partials/admin-top') %>
-
-<div class="admin-head">
-  <div>
-    <h1>Журнал вебхуков</h1>
-    <p class="muted">Каждое уведомление шлюза фиксируется: валидность HMAC-подписи, результат обработки, дубли и отклонённые запросы.</p>
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main">
+  <%- include('../partials/flash') %>
+  <div class="sectionhead">
+    <h2><i data-lucide="webhook" class="icon"></i> Webhook-журнал</h2>
+    <span class="muted small">URL: <code><%= webhookUrl %></code></span>
   </div>
-</div>
+  <div class="admin-layout">
+    <%- include('_nav') %>
+    <div class="admin-main">
+      <form class="panel filter-inline" method="get" action="/admin/webhooks">
+        <label class="form-field">
+          <span>Результат</span>
+          <select class="field" name="result">
+            <option value="">Все результаты</option>
+            <% ['processed', 'duplicate', 'invalid_signature', 'invalid_payload', 'ignored', 'rejected', 'error'].forEach(function (res) { %>
+              <option value="<%= res %>" <%= filters.result === res ? 'selected' : '' %>><%= res %></option>
+            <% }); %>
+          </select>
+        </label>
+        <label class="form-field grow">
+          <span>Event ID</span>
+          <input class="field" type="text" name="eventId" value="<%= filters.eventId %>" placeholder="evt_...">
+        </label>
+        <button class="btn primary" type="submit"><i data-lucide="filter" class="icon"></i> Применить</button>
+        <% if (filters.result || filters.eventId) { %><a class="btn outline" href="/admin/webhooks">Сброс</a><% } %>
+      </form>
 
-<div class="chip-row">
-  <a class="chip chip-filter <%= !status ? 'is-active' : '' %>" href="/admin/webhooks">Все</a>
-  <a class="chip chip-filter <%= status === 'processed' ? 'is-active' : '' %>" href="/admin/webhooks?status=processed">Обработаны</a>
-  <a class="chip chip-filter <%= status === 'duplicate' ? 'is-active' : '' %>" href="/admin/webhooks?status=duplicate">Дубли</a>
-  <a class="chip chip-filter <%= status === 'ignored' ? 'is-active' : '' %>" href="/admin/webhooks?status=ignored">Проигнорированы</a>
-  <a class="chip chip-filter <%= status === 'rejected' ? 'is-active' : '' %>" href="/admin/webhooks?status=rejected">Отклонены</a>
-</div>
-
-<div class="card">
-  <% if (events.length === 0) { %>
-    <p class="muted">Событий нет. Оформите и оплачьте тестовый заказ — шлюз отправит вебхук, и он появится здесь.</p>
-  <% } else { %>
-    <div class="table-wrap">
-      <table class="data-table">
-        <thead><tr><th>ID</th><th>Получен</th><th>Тип</th><th>Event ID</th><th>Объект</th><th>Подпись</th><th>Статус</th><th>Результат</th><th>Ошибка</th></tr></thead>
-        <tbody>
-          <% events.forEach(function (e) { %>
-            <tr>
-              <td><%= e.id %></td>
-              <td><%= fmt.date(e.received_at) %></td>
-              <td><code><%= e.type || '—' %></code></td>
-              <td><code class="small"><%= e.event_id %></code></td>
-              <td><code class="small"><%= e.gateway_payment_id || e.gateway_refund_id || '—' %></code></td>
-              <td><%= e.signature_valid ? '✓ валидна' : '✗ невалидна' %></td>
-              <td><span class="status-badge tone-<%= e.status === 'processed' ? 'ok' : e.status === 'rejected' ? 'bad' : 'muted' %>"><%= e.status %></span></td>
-              <td><%= e.result || '—' %></td>
-              <td class="cell-error"><%= e.error || '—' %></td>
-            </tr>
-          <% }); %>
-        </tbody>
-      </table>
+      <div class="panel">
+        <% if (events.length) { %>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>#</th><th>Получен</th><th>Event ID</th><th>Тип</th><th>Платёж / заказ</th><th>Подпись</th><th>Результат</th><th>Попытки</th><th>Ошибка / payload</th></tr></thead>
+              <tbody>
+                <% events.forEach(function (e) { %>
+                  <tr>
+                    <td><%= e.id %></td>
+                    <td class="small"><%= formatDateTime(e.received_at) %></td>
+                    <td><code class="small"><%= e.event_id || '—' %></code></td>
+                    <td><%= e.type || '—' %></td>
+                    <td class="small"><%= e.payment_id || '—' %><div class="muted"><%= e.order_number || '' %></div></td>
+                    <td><%= e.signature_valid ? '✓ валидна' : '✗ неверна' %></td>
+                    <td><span class="status-badge result-<%= e.result %>"><%= e.result %></span></td>
+                    <td><%= e.attempts %></td>
+                    <td class="small">
+                      <% if (e.error) { %><div class="danger"><%= e.error %></div><% } %>
+                      <% if (e.payload) { %>
+                        <details><summary>payload</summary><pre class="payload-pre"><%= e.payload %></pre></details>
+                      <% } %>
+                    </td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <p class="muted">Событий webhook пока нет. Они появятся после первых оплат и повторных доставок из ZombiePay.</p>
+        <% } %>
+      </div>
     </div>
-  <% } %>
-</div>
-
-<%- include('../partials/admin-bottom') %>
+  </div>
+</main>
+<%- include('../partials/footer') %>

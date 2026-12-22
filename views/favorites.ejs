@@ -1,32 +1,26 @@
-<%- include('partials/top') %>
-
-<section class="page-hero page-hero-sm">
-  <div class="container">
-    <nav class="breadcrumbs" aria-label="Хлебные крошки">
-      <a href="/">Главная</a><span aria-hidden="true">/</span><span aria-current="page">Избранное</span>
-    </nav>
-    <h1>Избранное <span class="count-pill"><%= items.length %></span></h1>
-    <p class="page-lead">Товары, которые вы отметили сердечком. Они не зарезервированы — но всегда под рукой.</p>
+<%- include('partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('partials/header') %>
+<main class="wrap page-main">
+  <%- include('partials/flash') %>
+  <div class="breadcrumb"><a href="/">Главная</a> / <span>Избранное</span></div>
+  <div class="sectionhead">
+    <h2><i data-lucide="heart" class="icon"></i> Избранное</h2>
+    <span class="muted small"><%= items.length %> <%= pluralRu(items.length, 'товар', 'товара', 'товаров') %></span>
   </div>
-</section>
-
-<section class="catalog-section">
-  <div class="container">
-    <% if (items.length === 0) { %>
-      <div class="empty-state">
-        <img src="/img/logo.png" alt="" width="120" height="120">
-        <h2>В избранном пока пусто</h2>
-        <p>Нажмите на сердечко в карточке товара — и он появится здесь. Так проще вернуться к выбору тарифа.</p>
-        <a class="btn btn-primary btn-lg" href="/catalog">Выбрать подписку</a>
-      </div>
-    <% } else { %>
-      <div class="product-grid">
-        <% items.forEach(function (item) { %>
-          <%- include('partials/product-card', { item: item, favIds: favIds, back: '/favorites' }) %>
-        <% }); %>
-      </div>
-    <% } %>
-  </div>
-</section>
-
-<%- include('partials/bottom') %>
+  <% if (items.length) { %>
+    <div class="grid">
+      <% items.forEach(function (p, i) { %>
+        <%- include('partials/product-card', { product: p, index: i, favIds: favIds }) %>
+      <% }); %>
+    </div>
+  <% } else { %>
+    <div class="panel empty">
+      <img src="/images/mascot/zombie.webp" alt="">
+      <h3>В избранном пока пусто</h3>
+      <p>Нажимай на сердечко у товаров, чтобы вернуться к ним позже.</p>
+      <a class="btn primary" href="/catalog">Перейти в каталог</a>
+    </div>
+  <% } %>
+</main>
+<%- include('partials/footer') %>

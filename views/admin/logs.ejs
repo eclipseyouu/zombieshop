@@ -1,0 +1,36 @@
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main">
+  <%- include('../partials/flash') %>
+  <div class="sectionhead"><h2><i data-lucide="scroll-text" class="icon"></i> Журнал действий администраторов</h2></div>
+  <div class="admin-layout">
+    <%- include('_nav') %>
+    <div class="admin-main">
+      <div class="panel">
+        <% if (logs.length) { %>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>#</th><th>Дата</th><th>Администратор</th><th>Действие</th><th>Объект</th><th>Детали</th></tr></thead>
+              <tbody>
+                <% logs.forEach(function (l) { %>
+                  <tr>
+                    <td><%= l.id %></td>
+                    <td class="small"><%= formatDateTime(l.created_at) %></td>
+                    <td><%= l.admin_name || 'Система' %><div class="muted small"><%= l.admin_email || '' %></div></td>
+                    <td><code><%= l.action %></code></td>
+                    <td class="small"><%= l.entity_type || '—' %><%= l.entity_id ? ' #' + l.entity_id : '' %></td>
+                    <td class="small"><% if (l.details) { %><code class="details-code"><%= l.details %></code><% } else { %>—<% } %></td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <p class="muted">Журнал пока пуст — действия администраторов появятся здесь автоматически.</p>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../partials/footer') %>

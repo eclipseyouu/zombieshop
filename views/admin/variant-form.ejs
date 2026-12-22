@@ -1,0 +1,77 @@
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main">
+  <%- include('../partials/flash') %>
+  <div class="breadcrumb"><a href="/admin">Админ-панель</a> / <a href="/admin/products">Товары</a> / <a href="/admin/products/<%= product ? product.id : '' %>/edit#variants"><%= product ? product.name : 'Товар' %></a> / <span>Тариф</span></div>
+  <div class="sectionhead"><h2>Тариф «<%= values.title %>»</h2></div>
+  <div class="admin-layout">
+    <%- include('_nav') %>
+    <div class="admin-main">
+      <% if (error) { %><div class="alert alert-error" role="alert"><i data-lucide="alert-triangle" class="icon"></i><span><%= error %></span></div><% } %>
+      <form class="panel form-stack" method="post" action="/admin/variants/<%= variantId %>">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="form-row">
+          <label class="form-field grow">
+            <span>Название *</span>
+            <input class="field" type="text" name="title" value="<%= values.title %>" maxlength="80" required>
+          </label>
+          <label class="form-field">
+            <span>Тип</span>
+            <select class="field" name="variantType">
+              <option value="subscription" <%= values.variant_type !== 'denomination' ? 'selected' : '' %>>Подписка (срок)</option>
+              <option value="denomination" <%= values.variant_type === 'denomination' ? 'selected' : '' %>>Номинал</option>
+            </select>
+          </label>
+          <label class="form-field">
+            <span>Срок, мес.</span>
+            <input class="field" type="number" name="durationMonths" min="1" max="120" step="1" value="<%= values.duration_months ?? '' %>">
+          </label>
+          <label class="form-field">
+            <span>Номинал, ₽</span>
+            <input class="field" type="number" name="nominal" min="1" step="1" value="<%= values.nominal ?? '' %>">
+          </label>
+        </div>
+        <div class="form-row">
+          <label class="form-field">
+            <span>Цена, ₽ *</span>
+            <input class="field" type="number" name="price" min="1" step="0.01" value="<%= values.price %>" required>
+          </label>
+          <label class="form-field">
+            <span>Старая цена, ₽</span>
+            <input class="field" type="number" name="oldPrice" min="0" step="0.01" value="<%= values.oldPrice %>">
+          </label>
+          <label class="form-field">
+            <span>Остаток (всего)</span>
+            <input class="field" type="number" name="stock" min="<%= values.reserved || 0 %>" step="1" value="<%= values.stock %>">
+            <small class="muted">Зарезервировано: <%= values.reserved || 0 %></small>
+          </label>
+          <label class="form-field">
+            <span>Сортировка</span>
+            <input class="field" type="number" name="sortOrder" min="0" step="1" value="<%= values.sortOrder ?? 0 %>">
+          </label>
+          <label class="form-field">
+            <span>Статус</span>
+            <select class="field" name="isActive">
+              <option value="1" <%= values.isActive ? 'selected' : '' %>>Активен</option>
+              <option value="0" <%= !values.isActive ? 'selected' : '' %>>Скрыт</option>
+            </select>
+          </label>
+        </div>
+        <div class="flex">
+          <button class="btn primary" type="submit"><i data-lucide="save" class="icon"></i> Сохранить тариф</button>
+          <a class="btn outline" href="/admin/products/<%= product ? product.id : '' %>/edit#variants">Назад к товару</a>
+        </div>
+      </form>
+      <div class="panel">
+        <h3>Удаление тарифа</h3>
+        <p class="muted small">Удалить можно только тариф, который не используется в заказах, корзинах и активных резервах. Иначе отключите его.</p>
+        <form method="post" action="/admin/variants/<%= variantId %>/delete" data-confirm="Удалить тариф без возможности восстановления?">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="btn outline" type="submit"><i data-lucide="trash-2" class="icon"></i> Удалить тариф</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../partials/footer') %>

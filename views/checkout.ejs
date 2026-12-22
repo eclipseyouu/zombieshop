@@ -1,76 +1,75 @@
-<%- include('partials/top') %>
+<%- include('partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('partials/header') %>
+<main class="wrap page-main">
+  <%- include('partials/flash') %>
+  <div class="breadcrumb"><a href="/">Главная</a> / <a href="/cart">Корзина</a> / <span>Оформление</span></div>
+  <div class="sectionhead"><h2>Оформление заказа</h2></div>
 
-<section class="page-hero page-hero-sm">
-  <div class="container">
-    <nav class="breadcrumbs" aria-label="Хлебные крошки">
-      <a href="/">Главная</a><span aria-hidden="true">/</span>
-      <a href="/cart">Корзина</a><span aria-hidden="true">/</span>
-      <span aria-current="page">Оформление</span>
-    </nav>
-    <h1>Оформление заказа</h1>
-    <ol class="steps-line" aria-label="Шаги оформления">
-      <li class="done">Корзина</li>
-      <li class="current">Оформление</li>
-      <li>Оплата</li>
-      <li>Коды</li>
-    </ol>
-  </div>
-</section>
-
-<section class="checkout-section">
-  <div class="container">
-    <form class="checkout-layout" action="/checkout" method="post" novalidate>
-      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <div class="checkout-form-card">
-        <h2>Куда отправить коды?</h2>
-        <p class="muted">Коды активации придут на указанный e-mail и появятся на странице заказа — её ссылку сохраните после оплаты.</p>
-        <div class="field">
-          <label for="email">E-mail <span aria-hidden="true">*</span></label>
-          <input id="email" type="email" name="email" value="<%= values.email %>" required maxlength="120" autocomplete="email" placeholder="you@example.com" aria-describedby="emailHint">
-          <p class="field-hint" id="emailHint">На этот адрес придут коды и чек. Мы не рассылаем спам.</p>
-        </div>
-        <div class="field">
-          <label for="name">Имя или ник <span class="muted">(необязательно)</span></label>
-          <input id="name" type="text" name="name" value="<%= values.name %>" maxlength="60" autocomplete="name" placeholder="Как к вам обращаться">
-        </div>
-        <% if (!currentUser) { %>
-          <div class="inline-note">
-            <p>Уже есть аккаунт? <a href="/login?next=<%= encodeURIComponent('/checkout') %>">Войдите</a> — заказ сохранится в личном кабинете, а коды и возвраты будут под рукой.</p>
-          </div>
+  <div class="checkout-layout">
+    <form class="panel checkout-form" data-checkout-form novalidate>
+      <h3>Контактные данные</h3>
+      <input type="hidden" name="idempotencyKey" value="<%= idempotencyKey %>">
+      <label class="form-field">
+        <span>Email для чека и сохранения заказа *</span>
+        <input class="field" type="email" name="email" value="<%= currentUser ? currentUser.email : '' %>" placeholder="you@example.com" required autocomplete="email" maxlength="120">
+      </label>
+      <label class="form-field">
+        <span>Имя (необязательно)</span>
+        <input class="field" type="text" name="customerName" value="<%= currentUser ? currentUser.name : '' %>" placeholder="Как к вам обращаться" autocomplete="name" maxlength="80">
+      </label>
+      <div class="inline-note">
+        <% if (currentUser) { %>
+          <p><i data-lucide="user-round-check" class="icon"></i> Вы вошли как <b><%= currentUser.email %></b>. Заказ сохранится в личном кабинете.</p>
+        <% } else { %>
+          <p><i data-lucide="info" class="icon"></i> Можно оформить заказ как гость. <a class="textlink" href="/login?next=<%= encodeURIComponent('/checkout') %>">Войти</a>, чтобы заказ сохранился в аккаунте.</p>
         <% } %>
-        <div class="secure-note">
-          <span aria-hidden="true">🛡</span>
-          <p>После нажатия «Перейти к оплате» вы попадёте на страницу платёжного шлюза. Магазин не видит и не хранит данные вашей карты.</p>
+      </div>
+
+      <h3>Оплата</h3>
+      <div class="pay-method">
+        <div class="pay-method-icon"><i data-lucide="credit-card" class="icon"></i></div>
+        <div>
+          <b>ZombiePay — тестовый платёжный шлюз</b>
+          <p>После создания заказа вы перейдёте на защищённую страницу шлюза и сможете выбрать сценарий оплаты: успех, отказ банка, задержка, повторный webhook и другие.</p>
         </div>
       </div>
 
-      <aside class="summary-card" aria-label="Ваш заказ">
-        <h2>Ваш заказ</h2>
-        <ul class="mini-items">
-          <% cart.items.forEach(function (item) { %>
-            <li>
-              <img src="<%= item.cover %>" alt="" width="56" height="38" loading="lazy">
-              <div>
-                <strong><%= item.productTitle %></strong>
-                <span><%= item.variantLabel %> · <%= item.qty %> шт.</span>
-              </div>
-              <span class="mini-total"><%= fmt.price(item.lineTotal) %></span>
-            </li>
-          <% }); %>
-        </ul>
-        <dl class="summary-rows">
-          <div><dt>Товары</dt><dd><%= fmt.price(cart.subtotal) %></dd></div>
-          <% if (cart.discount > 0) { %>
-            <div class="row-discount"><dt>Промокод <code><%= cart.promo.code %></code></dt><dd>−<%= fmt.price(cart.discount) %></dd></div>
-          <% } %>
-          <div class="row-total"><dt>К оплате</dt><dd><%= fmt.price(cart.total) %></dd></div>
-        </dl>
-        <button class="btn btn-primary btn-lg btn-block" type="submit">Перейти к оплате</button>
-        <a class="btn btn-ghost btn-block" href="/cart">← Вернуться в корзину</a>
-        <p class="summary-note">Нажимая кнопку, вы соглашаетесь с правилами учебного проекта: оплата тестовая, реальные деньги не списываются.</p>
-      </aside>
+      <div class="checkout-actions">
+        <button class="btn primary" type="submit" data-checkout-submit>
+          <i data-lucide="lock" class="icon"></i> Создать заказ и оплатить
+        </button>
+        <a class="btn outline" href="/cart">Вернуться в корзину</a>
+      </div>
+      <div class="form-error" data-checkout-error hidden></div>
+      <p class="small muted">Нажимая кнопку, вы соглашаетесь с условиями учебного проекта. Реальные списания не производятся.</p>
     </form>
-  </div>
-</section>
 
-<%- include('partials/bottom') %>
+    <aside class="cart-side">
+      <div class="panel summary">
+        <h3>Ваш заказ</h3>
+        <div class="order-mini-list">
+          <% cart.items.forEach(function (item) { %>
+            <div class="order-mini">
+              <div>
+                <b><%= item.productName %></b>
+                <span class="muted small"><%= item.variantTitle %> × <%= item.billableQuantity %></span>
+              </div>
+              <span><%= formatRub(item.price * item.billableQuantity) %></span>
+            </div>
+          <% }); %>
+        </div>
+        <div class="summary-row"><span>Товары</span><b><%= formatRub(cart.subtotal) %></b></div>
+        <% if (cart.promo && cart.promo.valid) { %>
+          <div class="summary-row discount"><span>Скидка <%= cart.promo.code %></span><b>−<%= formatRub(cart.discount) %></b></div>
+        <% } %>
+        <div class="summary-row total"><span>К оплате</span><b><%= formatRub(cart.total) %></b></div>
+      </div>
+      <div class="panel promo-hint">
+        <b><i data-lucide="shield-check" class="icon"></i> Что дальше?</b>
+        <p>1. Создаём заказ и резервируем товар.<br>2. Переходите в ZombiePay и подтверждаете платёж.<br>3. Возвращаетесь на страницу заказа — коды уже ждут.</p>
+      </div>
+    </aside>
+  </div>
+</main>
+<%- include('partials/footer') %>

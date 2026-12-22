@@ -1,0 +1,182 @@
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main">
+  <%- include('../partials/flash') %>
+  <div class="breadcrumb"><a href="/admin">Админ-панель</a> / <a href="/admin/products">Товары</a> / <span><%= productId ? 'Редактирование' : 'Новый товар' %></span></div>
+  <div class="sectionhead">
+    <h2><%= productId ? 'Товар «' + values.name + '»' : 'Новый товар' %></h2>
+    <% if (productId) { %><a class="btn secondary" href="/product/<%= valuesRaw ? valuesRaw.slug : values.slug %>" target="_blank" rel="noopener"><i data-lucide="external-link" class="icon"></i> Открыть на сайте</a><% } %>
+  </div>
+  <div class="admin-layout">
+    <%- include('_nav') %>
+    <div class="admin-main">
+      <% if (error) { %><div class="alert alert-error" role="alert"><i data-lucide="alert-triangle" class="icon"></i><span><%= error %></span></div><% } %>
+
+      <form class="panel form-stack" method="post" action="<%= productId ? '/admin/products/' + productId : '/admin/products' %>">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="form-row">
+          <label class="form-field grow">
+            <span>Название *</span>
+            <input class="field" type="text" name="name" value="<%= values.name || '' %>" maxlength="120" required>
+          </label>
+          <label class="form-field grow">
+            <span>Slug (латиницей)</span>
+            <input class="field" type="text" name="slug" value="<%= values.slug || '' %>" maxlength="120" placeholder="например, chatgpt-plus">
+          </label>
+        </div>
+        <div class="form-row">
+          <label class="form-field grow">
+            <span>Категория *</span>
+            <select class="field" name="categoryId" required>
+              <option value="">— выберите —</option>
+              <% categories.forEach(function (c) { %>
+                <option value="<%= c.id %>" <%= String(values.categoryId) === String(c.id) ? 'selected' : '' %>><%= c.name %></option>
+              <% }); %>
+            </select>
+          </label>
+          <label class="form-field">
+            <span>Порядок сортировки</span>
+            <input class="field" type="number" name="sortOrder" min="0" step="1" value="<%= values.sortOrder ?? 0 %>">
+          </label>
+          <label class="form-field">
+            <span>В каталоге</span>
+            <select class="field" name="isActive">
+              <option value="1" <%= values.isActive ? 'selected' : '' %>>Активен</option>
+              <option value="0" <%= !values.isActive ? 'selected' : '' %>>Скрыт</option>
+            </select>
+          </label>
+        </div>
+        <label class="form-field">
+          <span>Краткое описание *</span>
+          <textarea class="field" name="shortDescription" rows="2" maxlength="300" required><%= values.shortDescription || '' %></textarea>
+        </label>
+        <label class="form-field">
+          <span>Полное описание</span>
+          <textarea class="field" name="description" rows="6" maxlength="5000"><%= values.description || '' %></textarea>
+        </label>
+        <label class="form-field">
+          <span>Что входит</span>
+          <textarea class="field" name="included" rows="3" maxlength="1500"><%= values.included || '' %></textarea>
+        </label>
+        <label class="form-field">
+          <span>Инструкция по активации</span>
+          <textarea class="field" name="activationInstructions" rows="3" maxlength="3000"><%= values.activationInstructions || '' %></textarea>
+        </label>
+        <div class="form-row">
+          <label class="form-field grow">
+            <span>Ключ логотипа (brandKey)</span>
+            <input class="field" type="text" name="brandKey" value="<%= values.brandKey || '' %>" maxlength="40" placeholder="chatgpt, spotify, ...">
+          </label>
+          <label class="form-field">
+            <span>Буквы логотипа (brandMark)</span>
+            <input class="field" type="text" name="brandMark" value="<%= values.brandMark || '' %>" maxlength="8" placeholder="GPT">
+          </label>
+          <label class="form-field">
+            <span>Водяной знак</span>
+            <input class="field" type="text" name="watermark" value="<%= values.watermark || '' %>" maxlength="30">
+          </label>
+        </div>
+        <div class="form-row">
+          <label class="form-field">
+            <span>Цвет фона 1</span>
+            <input class="field field-color" type="color" name="color1" value="<%= values.color1 || '#1b2a16' %>">
+          </label>
+          <label class="form-field">
+            <span>Цвет фона 2</span>
+            <input class="field field-color" type="color" name="color2" value="<%= values.color2 || '#3c6b24' %>">
+          </label>
+          <label class="check"><input type="checkbox" name="isHit" value="1" <%= values.isHit ? 'checked' : '' %>> <span>Хит продаж</span></label>
+          <label class="check"><input type="checkbox" name="isNew" value="1" <%= values.isNew ? 'checked' : '' %>> <span>Новинка</span></label>
+        </div>
+        <div class="flex">
+          <button class="btn primary" type="submit"><i data-lucide="save" class="icon"></i> <%= productId ? 'Сохранить товар' : 'Создать товар' %></button>
+          <a class="btn outline" href="/admin/products">Назад к списку</a>
+        </div>
+      </form>
+
+      <% if (productId) { %>
+        <div class="panel" id="variants">
+          <h3>Тарифы товара</h3>
+          <% if (variants && variants.length) { %>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Тариф</th><th>Тип</th><th>Цена</th><th>Старая цена</th><th>Остаток / резерв</th><th>Статус</th><th></th></tr></thead>
+                <tbody>
+                  <% variants.forEach(function (v) { %>
+                    <tr>
+                      <td><b><%= v.title %></b><div class="muted small">сорт. <%= v.sort_order %></div></td>
+                      <td><%= v.variant_type === 'denomination' ? 'Номинал ' + v.nominal + ' ₽' : v.duration_months + ' мес.' %></td>
+                      <td><%= formatRub(v.price) %></td>
+                      <td><%= v.old_price ? formatRub(v.old_price) : '—' %></td>
+                      <td><b class="<%= (v.stock - v.reserved) <= 0 ? 'danger' : '' %>"><%= v.stock - v.reserved %></b> <span class="muted small">/ <%= v.reserved %></span></td>
+                      <td><span class="status-badge status-<%= v.is_active ? 'fulfilled' : 'cancelled' %>"><%= v.is_active ? 'Активен' : 'Скрыт' %></span></td>
+                      <td><a class="btn secondary btn-sm" href="/admin/variants/<%= v.id %>/edit"><i data-lucide="pencil" class="icon"></i> Изменить</a></td>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          <% } else { %>
+            <p class="muted small">У товара ещё нет тарифов. Добавьте первый ниже.</p>
+          <% } %>
+
+          <h4>Добавить тариф</h4>
+          <form class="form-stack" method="post" action="/admin/products/<%= productId %>/variants">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="form-row">
+              <label class="form-field grow">
+                <span>Название *</span>
+                <input class="field" type="text" name="title" maxlength="80" placeholder="Например, 1 месяц" required>
+              </label>
+              <label class="form-field">
+                <span>Тип</span>
+                <select class="field" name="variantType">
+                  <option value="subscription">Подписка (срок)</option>
+                  <option value="denomination">Номинал</option>
+                </select>
+              </label>
+              <label class="form-field">
+                <span>Срок, мес.</span>
+                <input class="field" type="number" name="durationMonths" min="1" max="120" step="1" value="1">
+              </label>
+              <label class="form-field">
+                <span>Номинал, ₽</span>
+                <input class="field" type="number" name="nominal" min="1" step="1" placeholder="для номинала">
+              </label>
+            </div>
+            <div class="form-row">
+              <label class="form-field">
+                <span>Цена, ₽ *</span>
+                <input class="field" type="number" name="price" min="1" step="0.01" required>
+              </label>
+              <label class="form-field">
+                <span>Старая цена, ₽</span>
+                <input class="field" type="number" name="oldPrice" min="0" step="0.01">
+              </label>
+              <label class="form-field">
+                <span>Остаток</span>
+                <input class="field" type="number" name="stock" min="0" step="1" value="0">
+              </label>
+              <label class="form-field">
+                <span>Сортировка</span>
+                <input class="field" type="number" name="sortOrder" min="0" step="1" value="0">
+              </label>
+              <label class="form-field">
+                <span>Статус</span>
+                <select class="field" name="isActive">
+                  <option value="1" selected>Активен</option>
+                  <option value="0">Скрыт</option>
+                </select>
+              </label>
+            </div>
+            <div class="flex"><button class="btn primary" type="submit"><i data-lucide="plus" class="icon"></i> Добавить тариф</button></div>
+          </form>
+        </div>
+      <% } else { %>
+        <div class="inline-note"><p>После создания товара вы сможете добавить тарифы на этой же странице.</p></div>
+      <% } %>
+    </div>
+  </div>
+</main>
+<%- include('../partials/footer') %>

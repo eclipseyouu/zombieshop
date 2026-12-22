@@ -1,306 +1,713 @@
 (function () {
   'use strict';
 
-  var reduceMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+  var csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
 
-  function csrfToken() {
-    var meta = document.querySelector('meta[name="csrf-token"]');
-    return meta ? meta.getAttribute('content') || '' : '';
+  function qs(selector, root) {
+    return (root || document).querySelector(selector);
   }
 
-  /* ---------- Шапка: тень при прокрутке ---------- */
-  var header = document.getElementById('siteHeader');
-  if (header) {
-    var onScroll = function () {
-      header.classList.toggle('is-scrolled', window.scrollY > 8);
-    };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
+  function qsa(selector, root) {
+    return Array.prototype.slice.call((root || document).querySelectorAll(selector));
   }
 
-  /* ---------- Мобильное меню ---------- */
-  var burger = document.getElementById('burger');
-  var mobileMenu = document.getElementById('mobileMenu');
-
-  function setMenu(open) {
-    if (!burger || !mobileMenu) return;
-    burger.setAttribute('aria-expanded', open ? 'true' : 'false');
-    burger.setAttribute('aria-label', open ? 'Закрыть меню' : 'Открыть меню');
-    mobileMenu.hidden = !open;
-    mobileMenu.classList.toggle('is-open', open);
-  }
-
-  if (burger && mobileMenu) {
-    burger.addEventListener('click', function () {
-      setMenu(burger.getAttribute('aria-expanded') !== 'true');
-    });
-    mobileMenu.addEventListener('click', function (event) {
-      if (event.target.closest('a, button[type="submit"]')) setMenu(false);
-    });
-    document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && burger.getAttribute('aria-expanded') === 'true') {
-        setMenu(false);
-        burger.focus();
+  function createIcons(root) {
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      try {
+        window.lucide.createIcons({ root: root || document.body });
+      } catch (error) {
+        window.lucide.createIcons();
       }
+    }
+  }
+
+  function formatRub(kopecks) {
+    var value = Number(kopecks || 0) / 100;
+    var fractionDigits = Math.round(value * 100) % 100 === 0 ? 0 : 2;
+    try {
+      return value.toLocaleString('ru-RU', { minimumFractionDigits: fractionDigits, maximumFractionDigits: 2 }) + ' \u20BD';
+    } catch (error) {
+      return value.toFixed(fractionDigits) + ' \u20BD';
+    }
+  }
+
+  function formatDateTime(iso) {
+    if (!iso) return '';
+    var date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return String(iso);
+    try {
+      return date.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    } catch (error) {
+      return date.toISOString();
+    }
+  }
+
+  function toast(message, type) {
+    var container = qs('#toasts');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'toasts';
+      container.className = 'toasts';
+      container.setAttribute('aria-live', 'polite');
+      document.body.appendChild(container);
+    }
+    var node = document.createElement('div');
+    node.className = 'toast ' + (type === 'error' ? 'toast-error' : 'toast-success');
+    node.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    var text = document.createElement('span');
+    text.textContent = String(message || '');
+    node.appendChild(text);
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'toast-close';
+    close.setAttribute('aria-label', 'Закрыть уведомление');
+    close.textContent = '\u00D7';
+    close.addEventListener('click', function () { remove(); });
+    node.appendChild(close);
+    container.appendChild(node);
+    var removed = false;
+    function remove() {
+      if (removed) return;
+      removed = true;
+      node.classList.add('toast-out');
+      setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 220);
+    }
+    setTimeout(remove, 3800);
+  }
+
+  function api(path, options) {
+    var opts = options || {};
+    var method = (opts.method || 'GET').toUpperCase();
+    var headers = { 'Accept': 'application/json', 'X-CSRF-Token': csrfToken };
+    var fetchOptions = { method: method, headers: headers, credentials: 'same-origin' };
+    if (opts.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      fetchOptions.body = JSON.stringify(opts.body);
+    }
+    if (opts.headers) {
+      Object.keys(opts.headers).forEach(function (key) { headers[key] = opts.headers[key]; });
+    }
+    return fetch(path, fetchOptions).then(function (response) {
+      return response.text().then(function (text) {
+        var data = null;
+        try { data = text ? JSON.parse(text) : null; } catch (error) { data = null; }
+        if (!response.ok || !data || data.success === false) {
+          var message = data && data.error && data.error.message
+            ? data.error.message
+            : (response.status === 403 ? 'Сессия устарела. Обновите страницу и попробуйте снова.' : 'Не удалось выполнить запрос (' + response.status + '). Попробуйте ещё раз.');
+          var err = new Error(message);
+          err.code = data && data.error ? data.error.code : 'HTTP_' + response.status;
+          err.status = response.status;
+          err.details = data && data.error ? data.error.details : null;
+          throw err;
+        }
+        return data;
+      });
     });
-    window.addEventListener('resize', function () {
-      if (window.innerWidth > 860 && burger.getAttribute('aria-expanded') === 'true') setMenu(false);
-    });
   }
 
-  /* ---------- Появление блоков при прокрутке ---------- */
-  var revealEls = Array.prototype.slice.call(document.querySelectorAll('[data-reveal]'));
-  if (revealEls.length) {
-    if (reduceMotion || !('IntersectionObserver' in window)) {
-      revealEls.forEach(function (el) { el.classList.add('is-visible'); });
-    } else {
-      var groups = new Map();
-      revealEls.forEach(function (el) {
-        var arr = groups.get(el.parentElement);
-        if (!arr) { arr = []; groups.set(el.parentElement, arr); }
-        arr.push(el);
-      });
-      groups.forEach(function (arr) {
-        if (arr.length < 2) return;
-        arr.forEach(function (el, index) {
-          el.style.setProperty('--reveal-delay', Math.min(index, 7) * 60 + 'ms');
-        });
-      });
-
-      var io = new IntersectionObserver(function (entries) {
-        entries.forEach(function (entry) {
-          if (!entry.isIntersecting) return;
-          entry.target.classList.add('is-visible');
-          io.unobserve(entry.target);
-        });
-      }, { rootMargin: '0px 0px -6% 0px', threshold: 0.05 });
-
-      revealEls.forEach(function (el) {
-        var rect = el.getBoundingClientRect();
-        if (rect.top < window.innerHeight && rect.bottom > 0) el.classList.add('is-visible');
-        io.observe(el);
-      });
-    }
-  }
-
-  /* ---------- Скрыть уведомление ---------- */
-  document.addEventListener('click', function (event) {
-    var btn = event.target.closest('[data-flash-close]');
-    if (!btn) return;
-    var flash = btn.closest('.flash');
-    if (!flash) return;
-    flash.style.transition = 'opacity .2s ease, transform .2s ease';
-    flash.style.opacity = '0';
-    flash.style.transform = 'translateY(-6px)';
-    window.setTimeout(function () { flash.remove(); }, reduceMotion ? 0 : 210);
-  });
-
-  /* ---------- Подтверждение опасных действий ---------- */
-  document.addEventListener('submit', function (event) {
-    var form = event.target;
-    if (!form || !form.getAttribute) return;
-    var message = form.getAttribute('data-confirm');
-    if (!message) return;
-    if (!window.confirm(message)) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    }
-  }, true);
-
-  /* ---------- Количество: кнопки − / + ---------- */
-  function clampQty(input, value) {
-    var min = input.min !== '' && Number.isFinite(Number(input.min)) ? Number(input.min) : 1;
-    var max = input.max !== '' && Number.isFinite(Number(input.max)) ? Number(input.max) : 99;
-    var n = Math.round(Number(value));
-    if (!Number.isFinite(n)) n = min;
-    return Math.min(max, Math.max(min, n));
-  }
-
-  document.addEventListener('click', function (event) {
-    var btn = event.target.closest('[data-qty-step]');
-    if (!btn) return;
-    var box = btn.closest('[data-qty]');
-    if (!box) return;
-    var input = box.querySelector('input[type="number"]');
-    if (!input) return;
-    event.preventDefault();
-    var step = Number(btn.getAttribute('data-qty-step')) || 0;
-    input.value = String(clampQty(input, (Number(input.value) || 0) + step));
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-
-    var form = box.closest('form[data-autosubmit-form]');
-    if (form) {
-      if (typeof form.requestSubmit === 'function') form.requestSubmit();
-      else form.submit();
-    }
-  });
-
-  /* ---------- Автоотправка форм при изменении ---------- */
-  document.addEventListener('change', function (event) {
-    var el = event.target.closest('[data-autosubmit]');
+  function setBadge(id, count) {
+    var el = document.getElementById(id);
     if (!el) return;
-    if (el.type === 'number') el.value = String(clampQty(el, el.value));
-    var form = el.closest('form');
-    if (!form) return;
-    if (typeof form.requestSubmit === 'function') form.requestSubmit();
-    else form.submit();
-  });
-
-  /* ---------- Карточка товара: цена выбранного тарифа × количество ---------- */
-  function formatRubles(value) {
-    return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0') + '\u00a0₽';
-  }
-
-  document.querySelectorAll('[data-buy-form]').forEach(function (form) {
-    var priceEl = form.querySelector('[data-buy-price]');
-    if (!priceEl) return;
-    var qtyInput = form.querySelector('[data-qty] input[type="number"]');
-
-    var update = function () {
-      var checked = form.querySelector('[data-variant-input]:checked');
-      var card = checked ? checked.closest('[data-variant]') : form.querySelector('[data-variant]');
-      if (!card) return;
-      var raw = card.getAttribute('data-price-now') || '';
-      var unit = Number(raw.replace(/[^\d]/g, ''));
-      var qty = Math.max(1, Number(qtyInput && qtyInput.value) || 1);
-      priceEl.textContent = Number.isFinite(unit) && unit > 0 ? formatRubles(unit * qty) : raw;
-    };
-
-    form.addEventListener('change', function (event) {
-      if (event.target && event.target.matches('[data-variant-input]')) update();
-    });
-    form.addEventListener('input', function (event) {
-      if (event.target === qtyInput) update();
-    });
-    update();
-  });
-
-  /* ---------- Копирование кодов ---------- */
-  function legacyCopy(text) {
-    var ta = document.createElement('textarea');
-    ta.value = text;
-    ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed';
-    ta.style.top = '-1000px';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    ta.setSelectionRange(0, ta.value.length);
-    var ok = false;
-    try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
-    ta.remove();
-    return ok;
+    var value = Number(count || 0);
+    el.textContent = value > 0 ? String(value) : '';
   }
 
   function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) {
-      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return legacyCopy(text); });
+      return navigator.clipboard.writeText(text).then(function () { return true; }).catch(function () { return fallbackCopy(text); });
     }
-    return Promise.resolve(legacyCopy(text));
+    return Promise.resolve(fallbackCopy(text));
   }
+
+  function fallbackCopy(text) {
+    try {
+      var area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(area);
+      return ok;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  // ---------- Favorites & catalog add-to-cart ----------
+
+  function handleFavorite(button) {
+    if (button.dataset.busy === '1') return;
+    var productId = button.dataset.fav;
+    button.dataset.busy = '1';
+    api('/api/favorites/' + encodeURIComponent(productId), { method: 'POST', body: {} })
+      .then(function (data) {
+        var favorited = Boolean(data.favorited);
+        qsa('[data-fav="' + productId + '"]').forEach(function (btn) {
+          btn.classList.toggle('selected', favorited);
+          btn.setAttribute('aria-pressed', favorited ? 'true' : 'false');
+          btn.setAttribute('aria-label', favorited ? 'Убрать из избранного' : 'В избранное');
+        });
+        setBadge('favCount', data.favoritesCount);
+        toast(favorited ? 'Товар добавлен в избранное' : 'Товар убран из избранного');
+        if (document.body.classList.contains('page-favorites') && !favorited) {
+          window.location.reload();
+        }
+      })
+      .catch(function (error) { toast(error.message, 'error'); })
+      .finally(function () { button.dataset.busy = ''; });
+  }
+
+  function addToCart(variantId, quantity, button) {
+    if (button && button.dataset.busy === '1') return Promise.resolve(null);
+    if (button) button.dataset.busy = '1';
+    return api('/api/cart/items', { method: 'POST', body: { variantId: Number(variantId), quantity: Number(quantity) || 1 } })
+      .then(function (data) {
+        if (data.cart) setBadge('cartCount', data.cart.count);
+        toast(data.message || 'Товар добавлен в корзину');
+        return data;
+      })
+      .catch(function (error) {
+        toast(error.message, 'error');
+        if (error.code === 'OUT_OF_STOCK' || error.code === 'INSUFFICIENT_STOCK' || error.code === 'VARIANT_UNAVAILABLE') {
+          setTimeout(function () { window.location.reload(); }, 1200);
+        }
+        return null;
+      })
+      .finally(function () { if (button) button.dataset.busy = ''; });
+  }
+
+  // ---------- Product page ----------
+
+  function initProductPage() {
+    var root = qs('[data-product-page]');
+    if (!root) return;
+    var form = qs('[data-buy-form]', root);
+    if (!form) return;
+    var priceEl = qs('[data-buy-price]', form);
+    var oldEl = qs('[data-buy-old]', form);
+    var stockEl = qs('[data-buy-stock]', form);
+    var qtyEl = qs('[data-buy-qty]', form);
+    var submitBtn = qs('[data-buy-submit]', form);
+    var radios = qsa('input[name="variantId"]', form);
+
+    function selectedRadio() {
+      return radios.find(function (r) { return r.checked; }) || null;
+    }
+
+    function sync() {
+      var radio = selectedRadio();
+      qsa('.variant-option', form).forEach(function (label) {
+        var input = qs('input[name="variantId"]', label);
+        label.classList.toggle('active', Boolean(input && input.checked));
+      });
+      if (!radio) {
+        if (submitBtn) submitBtn.disabled = true;
+        return;
+      }
+      var price = Number(radio.dataset.price || 0);
+      var old = radio.dataset.old ? Number(radio.dataset.old) : 0;
+      var available = Number(radio.dataset.available || 0);
+      if (priceEl) priceEl.textContent = formatRub(price);
+      if (oldEl) oldEl.innerHTML = old > price ? formatRub(old) : '&nbsp;';
+      if (stockEl) stockEl.textContent = radio.dataset.stockLabel || (available > 0 ? 'В наличии' : 'Нет в наличии');
+      if (stockEl) stockEl.classList.toggle('out', available <= 0);
+      if (qtyEl) {
+        qtyEl.max = String(Math.max(1, available));
+        var current = Number(qtyEl.value) || 1;
+        if (available > 0 && current > available) qtyEl.value = String(available);
+        if (available <= 0) qtyEl.value = '1';
+        qtyEl.disabled = available <= 0;
+      }
+      if (submitBtn) submitBtn.disabled = available <= 0;
+    }
+
+    radios.forEach(function (radio) {
+      radio.addEventListener('change', sync);
+    });
+    sync();
+
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var radio = selectedRadio();
+      if (!radio) {
+        toast('Выберите тариф', 'error');
+        return;
+      }
+      var quantity = Math.max(1, Number(qtyEl ? qtyEl.value : 1) || 1);
+      var label = submitBtn ? submitBtn.innerHTML : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.dataset.busy = '1';
+      }
+      addToCart(radio.value, quantity, null).then(function (data) {
+        if (data && submitBtn) {
+          submitBtn.classList.add('added');
+          setTimeout(function () { submitBtn.classList.remove('added'); }, 1400);
+        }
+      }).finally(function () {
+        if (submitBtn) {
+          submitBtn.dataset.busy = '';
+          sync();
+          if (submitBtn.innerHTML !== label) submitBtn.innerHTML = label;
+        }
+      });
+    });
+  }
+
+  // ---------- Cart page ----------
+
+  function updateCartItem(id, quantity) {
+    return api('/api/cart/items/' + encodeURIComponent(id), { method: 'PATCH', body: { quantity: Number(quantity) } })
+      .then(function (data) {
+        if (data.cart) setBadge('cartCount', data.cart.count);
+        window.location.reload();
+      })
+      .catch(function (error) {
+        toast(error.message, 'error');
+        setTimeout(function () { window.location.reload(); }, 1000);
+      });
+  }
+
+  function initCartPage() {
+    var root = qs('[data-cart-page]');
+    if (!root) return;
+
+    qsa('[data-cart-inc]', root).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        updateCartItem(btn.dataset.cartInc, Number(btn.dataset.qty || 1) + 1);
+      });
+    });
+
+    qsa('[data-cart-dec]', root).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var next = Number(btn.dataset.qty || 1) - 1;
+        if (next < 1) return;
+        updateCartItem(btn.dataset.cartDec, next);
+      });
+    });
+
+    qsa('[data-cart-qty-input]', root).forEach(function (input) {
+      input.addEventListener('change', function () {
+        var max = Number(input.max) || 1;
+        var value = Math.max(1, Math.min(max, Math.floor(Number(input.value) || 1)));
+        input.value = String(value);
+        updateCartItem(input.dataset.cartQtyInput, value);
+      });
+    });
+
+    qsa('[data-cart-remove]', root).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        btn.disabled = true;
+        api('/api/cart/items/' + encodeURIComponent(btn.dataset.cartRemove), { method: 'DELETE' })
+          .then(function (data) {
+            if (data.cart) setBadge('cartCount', data.cart.count);
+            window.location.reload();
+          })
+          .catch(function (error) {
+            toast(error.message, 'error');
+            btn.disabled = false;
+          });
+      });
+    });
+
+    var clearBtn = qs('[data-cart-clear]', root);
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        if (!window.confirm('Очистить корзину?')) return;
+        clearBtn.disabled = true;
+        api('/api/cart', { method: 'DELETE' })
+          .then(function (data) {
+            if (data.cart) setBadge('cartCount', data.cart.count);
+            toast(data.message || 'Корзина очищена');
+            window.location.reload();
+          })
+          .catch(function (error) {
+            toast(error.message, 'error');
+            clearBtn.disabled = false;
+          });
+      });
+    }
+
+    var promoForm = qs('[data-promo-form]', root);
+    if (promoForm) {
+      promoForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+        var input = qs('input[name="code"]', promoForm);
+        var code = input ? input.value.trim() : '';
+        var oldError = qs('.field-error', promoForm);
+        if (oldError) oldError.remove();
+        if (!code) {
+          showPromoError(promoForm, 'Введите промокод');
+          return;
+        }
+        var submit = qs('button[type="submit"]', promoForm);
+        if (submit) submit.disabled = true;
+        api('/api/cart/promo', { method: 'POST', body: { code: code } })
+          .then(function () { window.location.reload(); })
+          .catch(function (error) {
+            showPromoError(promoForm, error.message);
+            if (submit) submit.disabled = false;
+          });
+      });
+    }
+
+    var removePromo = qs('[data-cart-remove-promo]', root);
+    if (removePromo) {
+      removePromo.addEventListener('click', function () {
+        removePromo.disabled = true;
+        api('/api/cart/promo', { method: 'DELETE' })
+          .then(function () { window.location.reload(); })
+          .catch(function (error) {
+            toast(error.message, 'error');
+            removePromo.disabled = false;
+          });
+      });
+    }
+  }
+
+  function showPromoError(form, message) {
+    var row = qs('.promo-input-row', form);
+    var error = document.createElement('div');
+    error.className = 'field-error';
+    error.setAttribute('role', 'alert');
+    error.textContent = message;
+    if (row && row.parentNode) row.parentNode.insertBefore(error, row.nextSibling);
+    else form.appendChild(error);
+  }
+
+  // ---------- Checkout ----------
+
+  function initCheckout() {
+    var form = qs('[data-checkout-form]');
+    if (!form) return;
+    var errorBox = qs('[data-checkout-error]', form);
+    var submitBtn = qs('[data-checkout-submit]', form);
+    var idempotencyInput = qs('input[name="idempotencyKey"]', form);
+
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (errorBox) { errorBox.hidden = true; errorBox.textContent = ''; }
+      var emailInput = qs('input[name="email"]', form);
+      var nameInput = qs('input[name="customerName"]', form);
+      var email = emailInput ? emailInput.value.trim() : '';
+      var customerName = nameInput ? nameInput.value.trim() : '';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        if (errorBox) { errorBox.hidden = false; errorBox.textContent = 'Укажите корректный email — на него сохранится заказ.'; }
+        if (emailInput) emailInput.focus();
+        return;
+      }
+      var idempotencyKey = idempotencyInput ? idempotencyInput.value.trim() : '';
+      var originalLabel = submitBtn ? submitBtn.innerHTML : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Создаём заказ...';
+      }
+      api('/api/orders', {
+        method: 'POST',
+        body: { email: email, customerName: customerName, idempotencyKey: idempotencyKey },
+        headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined
+      })
+        .then(function (data) {
+          var target = data.redirect_url || ('/order/' + encodeURIComponent(data.order.public_id));
+          window.location.href = target + '?pay=1';
+        })
+        .catch(function (error) {
+          if (errorBox) {
+            errorBox.hidden = false;
+            errorBox.textContent = error.message;
+          } else {
+            toast(error.message, 'error');
+          }
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalLabel;
+            createIcons(submitBtn);
+          }
+        });
+    });
+  }
+
+  // ---------- Order page ----------
+
+  function initOrderPage() {
+    var root = qs('[data-order-page]');
+    if (!root) return;
+    var orderId = root.dataset.orderId;
+    var initialStatus = root.dataset.orderStatus;
+    var canPay = root.dataset.canPay === '1';
+    var autoPay = root.dataset.autoPay === '1';
+    var shouldPoll = root.dataset.poll === '1';
+    var payBtn = qs('[data-pay-order]', root);
+    var cancelBtn = qs('[data-cancel-order]', root);
+
+    function cleanPayParam() {
+      try {
+        var url = new URL(window.location.href);
+        if (url.searchParams.has('pay')) {
+          url.searchParams.delete('pay');
+          window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+        }
+      } catch (error) { /* ignore */ }
+    }
+
+    function pay() {
+      if (!orderId) return;
+      if (payBtn) {
+        if (payBtn.dataset.busy === '1') return;
+        payBtn.dataset.busy = '1';
+        payBtn.disabled = true;
+        var original = payBtn.innerHTML;
+        payBtn.textContent = 'Создаём платёж...';
+        payBtn.dataset.original = original;
+      }
+      api('/api/orders/' + encodeURIComponent(orderId) + '/pay', { method: 'POST', body: {} })
+        .then(function (data) {
+          if (data.redirect_url) window.location.href = data.redirect_url;
+          else window.location.reload();
+        })
+        .catch(function (error) {
+          toast(error.message, 'error');
+          if (payBtn) {
+            payBtn.dataset.busy = '';
+            payBtn.disabled = false;
+            if (payBtn.dataset.original) {
+              payBtn.innerHTML = payBtn.dataset.original;
+              createIcons(payBtn);
+            }
+          }
+          if (error.code === 'INSUFFICIENT_STOCK' || error.code === 'ORDER_NOT_PAYABLE') {
+            setTimeout(function () { window.location.reload(); }, 1500);
+          }
+        });
+    }
+
+    if (payBtn) {
+      payBtn.addEventListener('click', pay);
+    }
+
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', function () {
+        if (!window.confirm('Отменить заказ? Резерв товара будет снят.')) return;
+        cancelBtn.disabled = true;
+        api('/api/orders/' + encodeURIComponent(orderId) + '/cancel', { method: 'POST', body: {} })
+          .then(function () { window.location.reload(); })
+          .catch(function (error) {
+            toast(error.message, 'error');
+            cancelBtn.disabled = false;
+          });
+      });
+    }
+
+    if (autoPay && canPay) {
+      cleanPayParam();
+      pay();
+    }
+
+    if (shouldPoll) {
+      var attempts = 0;
+      var maxAttempts = 80;
+      var timer = setInterval(function () {
+        attempts += 1;
+        if (attempts > maxAttempts) {
+          clearInterval(timer);
+          return;
+        }
+        fetch('/api/orders/' + encodeURIComponent(orderId) + '/status', {
+          headers: { 'Accept': 'application/json' },
+          credentials: 'same-origin'
+        })
+          .then(function (response) { return response.ok ? response.json() : null; })
+          .then(function (data) {
+            if (data && data.success && data.order_status && data.order_status !== initialStatus) {
+              clearInterval(timer);
+              if (data.paid && new URLSearchParams(window.location.search).get('payment') !== 'return') {
+                var url = new URL(window.location.href);
+                url.searchParams.set('payment', 'return');
+                window.location.href = url.toString();
+              } else {
+                window.location.reload();
+              }
+            }
+          })
+          .catch(function () { /* network hiccup — keep polling */ });
+      }, 2500);
+    }
+  }
+
+  // ---------- Support chat ----------
+
+  function initSupportChat() {
+    var head = qs('[data-support-chat]');
+    if (!head) return;
+    var chatId = head.dataset.supportChat;
+    var box = qs('[data-chat-messages]');
+    if (!box || !chatId) return;
+
+    box.scrollTop = box.scrollHeight;
+
+    function lastId() {
+      var nodes = qsa('[data-msg-id]', box);
+      if (!nodes.length) return 0;
+      return Number(nodes[nodes.length - 1].dataset.msgId) || 0;
+    }
+
+    function senderLabel(type) {
+      if (type === 'customer') return 'Вы';
+      if (type === 'operator') return 'Оператор';
+      return 'Автоответ';
+    }
+
+    function append(message) {
+      var wrap = document.createElement('div');
+      wrap.className = 'chat-msg chat-' + (message.sender_type || 'system');
+      wrap.dataset.msgId = String(message.id);
+      var bubble = document.createElement('div');
+      bubble.className = 'chat-bubble';
+      bubble.textContent = message.body || '';
+      var meta = document.createElement('small');
+      meta.className = 'muted';
+      meta.textContent = senderLabel(message.sender_type) + ' \u00B7 ' + formatDateTime(message.created_at);
+      wrap.appendChild(bubble);
+      wrap.appendChild(meta);
+      box.appendChild(wrap);
+    }
+
+    var polling = true;
+    document.addEventListener('visibilitychange', function () {
+      polling = !document.hidden;
+    });
+
+    setInterval(function () {
+      if (!polling) return;
+      fetch('/api/support/chats/' + encodeURIComponent(chatId) + '/messages?after=' + lastId(), {
+        headers: { 'Accept': 'application/json' },
+        credentials: 'same-origin'
+      })
+        .then(function (response) {
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          return response.json();
+        })
+        .then(function (data) {
+          if (!data || !data.success || !Array.isArray(data.messages)) return;
+          var nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+          var added = 0;
+          data.messages.forEach(function (message) {
+            if (message.sender_type === 'customer') return;
+            if (qs('[data-msg-id="' + message.id + '"]', box)) return;
+            append(message);
+            added += 1;
+          });
+          if (added && nearBottom) box.scrollTop = box.scrollHeight;
+          if (data.chat && data.chat.status === 'closed') {
+            var form = qs('.chat-form-row');
+            if (form) {
+              var note = document.createElement('div');
+              note.className = 'inline-note';
+              note.innerHTML = '<p>Диалог закрыт. Создайте новое обращение, если вопрос остался.</p>';
+              form.parentNode.replaceChild(note, form);
+            }
+          }
+        })
+        .catch(function () { /* ignore polling errors */ });
+    }, 5000);
+  }
+
+  // ---------- Global delegated handlers ----------
 
   document.addEventListener('click', function (event) {
-    var btn = event.target.closest('[data-copy]');
-    if (!btn) return;
-    var text = btn.getAttribute('data-copy') || '';
-    if (!text) return;
-    copyText(text).then(function (ok) {
-      if (!ok) return;
-      var label = btn.querySelector('span');
-      if (label) {
-        if (!btn.dataset.label) btn.dataset.label = label.textContent;
-        label.textContent = 'Скопировано';
-      }
-      btn.classList.add('is-copied');
-      window.clearTimeout(btn._copyTimer);
-      btn._copyTimer = window.setTimeout(function () {
-        btn.classList.remove('is-copied');
-        if (label && btn.dataset.label) label.textContent = btn.dataset.label;
-      }, 1800);
-    });
+    var target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+
+    var copyBtn = target.closest('[data-copy]');
+    if (copyBtn) {
+      event.preventDefault();
+      var value = copyBtn.dataset.copy || '';
+      copyText(value).then(function (ok) {
+        if (ok) toast('Код скопирован в буфер обмена');
+        else toast('Не удалось скопировать автоматически — выделите код вручную', 'error');
+      });
+      return;
+    }
+
+    var dismiss = target.closest('[data-dismiss-flash]');
+    if (dismiss) {
+      var flash = dismiss.closest('[data-flash]');
+      if (flash && flash.parentNode) flash.parentNode.removeChild(flash);
+      return;
+    }
+
+    var favBtn = target.closest('[data-fav]');
+    if (favBtn) {
+      event.preventDefault();
+      handleFavorite(favBtn);
+      return;
+    }
+
+    var addBtn = target.closest('[data-add-variant]');
+    if (addBtn) {
+      event.preventDefault();
+      var original = addBtn.innerHTML;
+      addBtn.dataset.busy = '1';
+      addBtn.disabled = true;
+      addToCart(addBtn.dataset.addVariant, 1, null).then(function (data) {
+        if (data) {
+          addBtn.classList.add('added');
+          setTimeout(function () {
+            addBtn.classList.remove('added');
+            if (addBtn.innerHTML !== original) addBtn.innerHTML = original;
+            createIcons(addBtn);
+          }, 1200);
+        }
+      }).finally(function () {
+        addBtn.dataset.busy = '';
+        addBtn.disabled = false;
+      });
+      return;
+    }
   });
-
-  /* ---------- Избранное без перезагрузки ---------- */
-  function applyFavorite(form, btn, favorited) {
-    btn.classList.toggle('is-active', favorited);
-    btn.setAttribute('aria-pressed', favorited ? 'true' : 'false');
-
-    var textNode = null;
-    for (var i = 0; i < btn.childNodes.length; i += 1) {
-      var node = btn.childNodes[i];
-      if (node.nodeType === 3 && node.textContent.trim()) { textNode = node; break; }
-    }
-
-    if (btn.classList.contains('icon-btn')) {
-      var label = favorited ? 'Убрать из избранного' : 'В избранное';
-      btn.setAttribute('aria-label', label);
-      btn.setAttribute('title', label);
-      if (favorited) btn.title = 'В избранном';
-    } else if (textNode) {
-      textNode.textContent = favorited ? 'В избранном' : 'В избранное';
-    }
-  }
 
   document.addEventListener('submit', function (event) {
     var form = event.target;
-    if (!form || !form.classList || !form.classList.contains('fav-form')) return;
-    event.preventDefault();
-    if (form.dataset.busy === '1') return;
-
-    var btn = form.querySelector('button[type="submit"], button');
-    if (!btn) return;
-
-    var tokenField = form.querySelector('input[name="_csrf"]');
-    var token = (tokenField && tokenField.value) || csrfToken();
-    var body = new URLSearchParams();
-    body.set('_csrf', token);
-    var pid = form.querySelector('input[name="productId"]');
-    if (pid) body.set('productId', pid.value);
-    var back = form.querySelector('input[name="back"]');
-    if (back) body.set('back', back.value);
-
-    form.dataset.busy = '1';
-    fetch(form.getAttribute('action') || '/favorites/toggle', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-        'X-CSRF-Token': token
-      },
-      body: body.toString()
-    }).then(function (res) {
-      if (res.status === 401) {
-        window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname + window.location.search);
-        return null;
+    if (!(form instanceof HTMLFormElement)) return;
+    if (form.hasAttribute('data-confirm')) {
+      var message = form.getAttribute('data-confirm') || 'Вы уверены?';
+      if (!window.confirm(message)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
       }
-      return res.json().then(function (data) { return { ok: res.ok, data: data }; }, function () { return { ok: false, data: null }; });
-    }).then(function (result) {
-      if (!result) return;
-      if (!result.ok || !result.data || result.data.notFound) {
-        HTMLFormElement.prototype.submit.call(form);
-        return;
-      }
-      var favorited = Boolean(result.data.favorited);
-      applyFavorite(form, btn, favorited);
+    }
+  }, true);
 
-      if (!favorited && window.location.pathname === '/favorites') {
-        var card = form.closest('.product-card');
-        if (card) {
-          var grid = card.parentElement;
-          card.style.transition = 'opacity .2s ease, transform .2s ease';
-          card.style.opacity = '0';
-          card.style.transform = 'scale(.96)';
-          window.setTimeout(function () {
-            card.remove();
-            if (grid && !grid.children.length) window.location.reload();
-          }, reduceMotion ? 0 : 210);
-        }
-      }
-    }).catch(function () {
-      HTMLFormElement.prototype.submit.call(form);
-    }).then(function () {
-      form.dataset.busy = '';
-    });
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+    var active = document.activeElement;
+    var tag = active && active.tagName ? active.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || (active && active.isContentEditable)) return;
+    var search = document.getElementById('globalSearch');
+    if (search) {
+      event.preventDefault();
+      search.focus();
+      search.select();
+    }
   });
+
+  function init() {
+    createIcons();
+    initProductPage();
+    initCartPage();
+    initCheckout();
+    initOrderPage();
+    initSupportChat();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
 })();

@@ -1,0 +1,65 @@
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main">
+  <%- include('../partials/flash') %>
+  <div class="sectionhead"><h2><i data-lucide="star" class="icon"></i> Отзывы</h2></div>
+  <div class="admin-layout">
+    <%- include('_nav') %>
+    <div class="admin-main">
+      <form class="panel filter-inline" method="get" action="/admin/reviews">
+        <label class="form-field">
+          <span>Статус</span>
+          <select class="field" name="status">
+            <option value="">Все отзывы</option>
+            <option value="published" <%= status === 'published' ? 'selected' : '' %>>Опубликованные</option>
+            <option value="hidden" <%= status === 'hidden' ? 'selected' : '' %>>Скрытые</option>
+          </select>
+        </label>
+        <button class="btn primary" type="submit"><i data-lucide="filter" class="icon"></i> Показать</button>
+        <% if (status) { %><a class="btn outline" href="/admin/reviews">Сброс</a><% } %>
+      </form>
+      <div class="panel">
+        <% if (reviews.length) { %>
+          <% reviews.forEach(function (r) { %>
+            <div class="review-item admin-review">
+              <div class="between">
+                <div>
+                  <b><%= r.product_name %></b>
+                  <div class="muted small"><%= r.user_name %> · <%= r.user_email %> · <%= formatDateTime(r.created_at) %><%= r.order_number ? ' · заказ ' + r.order_number : '' %></div>
+                </div>
+                <div class="flex">
+                  <span class="stars" aria-label="Оценка <%= r.rating %> из 5"><%= '★'.repeat(r.rating) %><span class="muted"><%= '★'.repeat(5 - r.rating) %></span></span>
+                  <span class="status-badge status-<%= r.status === 'published' ? 'fulfilled' : 'cancelled' %>"><%= r.status === 'published' ? 'Опубликован' : 'Скрыт' %></span>
+                </div>
+              </div>
+              <p><%= r.text %></p>
+              <div class="flex">
+                <% if (r.status === 'published') { %>
+                  <form method="post" action="/admin/reviews/<%= r.id %>/status">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="status" value="hidden">
+                    <button class="btn outline btn-sm" type="submit"><i data-lucide="eye-off" class="icon"></i> Скрыть</button>
+                  </form>
+                <% } else { %>
+                  <form method="post" action="/admin/reviews/<%= r.id %>/status">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="status" value="published">
+                    <button class="btn secondary btn-sm" type="submit"><i data-lucide="eye" class="icon"></i> Опубликовать</button>
+                  </form>
+                <% } %>
+                <form method="post" action="/admin/reviews/<%= r.id %>/delete" data-confirm="Удалить отзыв без возможности восстановления?">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button class="btn outline btn-sm" type="submit"><i data-lucide="trash-2" class="icon"></i> Удалить</button>
+                </form>
+              </div>
+            </div>
+          <% }); %>
+        <% } else { %>
+          <p class="muted">Отзывов нет.</p>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../partials/footer') %>

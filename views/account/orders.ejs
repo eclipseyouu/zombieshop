@@ -1,0 +1,42 @@
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main">
+  <%- include('../partials/flash') %>
+  <div class="breadcrumb"><a href="/">Главная</a> / <a href="/account">Кабинет</a> / <span>Мои заказы</span></div>
+  <div class="sectionhead"><h2>Мои заказы</h2></div>
+  <div class="account-layout">
+    <%- include('_nav') %>
+    <div class="account-main">
+      <div class="panel">
+        <% if (orders.length) { %>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Заказ</th><th>Дата</th><th>Статус</th><th>Позиции</th><th>Сумма</th><th></th></tr></thead>
+              <tbody>
+                <% orders.forEach(function (o) { %>
+                  <tr>
+                    <td><b><%= o.order_number %></b></td>
+                    <td><%= formatDateTime(o.created_at) %></td>
+                    <td><span class="status-badge status-<%= o.status %>"><%= statusLabels.order[o.status] || o.status %></span></td>
+                    <td><%= o.units_count %> шт.</td>
+                    <td><b><%= formatRub(o.total) %></b></td>
+                    <td><a class="btn secondary btn-sm" href="/order/<%= o.public_id %>">Открыть</a></td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <div class="empty">
+            <img src="/images/mascot/zombie.webp" alt="">
+            <h3>Заказов пока нет</h3>
+            <p>Когда вы оформите первый заказ, он появится здесь вместе с кодами.</p>
+            <a class="btn primary" href="/catalog">Перейти в каталог</a>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../partials/footer') %>

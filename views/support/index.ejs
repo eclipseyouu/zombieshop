@@ -1,0 +1,107 @@
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main">
+  <%- include('../partials/flash') %>
+  <div class="breadcrumb"><a href="/">Главная</a> / <span>Поддержка</span></div>
+  <div class="sectionhead">
+    <h2><i data-lucide="message-circle" class="icon"></i> Поддержка</h2>
+    <span class="muted small">Отвечаем в рабочих демо-часах, обычно быстрее</span>
+  </div>
+
+  <div class="support-layout">
+    <aside class="support-side">
+      <div class="panel">
+        <h3>Мои обращения</h3>
+        <% if (chats.length) { %>
+          <div class="chat-list">
+            <% chats.forEach(function (c) { %>
+              <a class="chat-list-item <%= activeChat && activeChat.chat.id === c.id ? 'active' : '' %>" href="/support?chat=<%= c.id %>">
+                <div class="between">
+                  <b><%= c.subject %></b>
+                  <% if (c.unread) { %><span class="counter-inline"><%= c.unread %></span><% } %>
+                </div>
+                <small class="muted"><%= c.last_message || 'Нет сообщений' %></small>
+                <small class="muted"><%= formatDateTime(c.updated_at) %> · <%= statusLabels.chat[c.status] || c.status %></small>
+              </a>
+            <% }); %>
+          </div>
+        <% } else { %>
+          <p class="muted small">Обращений пока нет. Задайте вопрос — мы сохраним историю переписки.</p>
+        <% } %>
+
+        <form class="form-stack support-new-form" method="post" action="/support/chats">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <% if (orderPublicId) { %><input type="hidden" name="orderPublicId" value="<%= orderPublicId %>"><% } %>
+          <h3>Новое обращение</h3>
+          <% if (orderPublicId) { %><p class="small muted">Привязано к заказу <code><%= orderPublicId.slice(0, 8) %>…</code></p><% } %>
+          <label class="form-field">
+            <span>Тема</span>
+            <input class="field" type="text" name="subject" maxlength="120" placeholder="Например, не пришёл код" value="<%= orderPublicId ? 'Вопрос по заказу' : '' %>">
+          </label>
+          <label class="form-field">
+            <span>Быстрый вопрос</span>
+            <select class="field" name="quickKey">
+              <option value="">— выбрать готовый ответ —</option>
+              <% quickEntries.forEach(function (q) { %>
+                <option value="<%= q.key %>"><%= q.label %></option>
+              <% }); %>
+            </select>
+          </label>
+          <label class="form-field">
+            <span>Сообщение</span>
+            <textarea class="field" name="message" rows="3" maxlength="1000" placeholder="Опишите ситуацию. Если выбрали быстрый вопрос, можно оставить пустым."></textarea>
+          </label>
+          <button class="btn primary full" type="submit"><i data-lucide="send" class="icon"></i> Отправить</button>
+        </form>
+      </div>
+    </aside>
+
+    <section class="panel support-main">
+      <% if (loadError) { %>
+        <div class="alert alert-error"><i data-lucide="alert-triangle" class="icon"></i><span><%= loadError %></span></div>
+      <% } %>
+      <% if (activeChat) { %>
+        <div class="support-head between" data-support-chat="<%= activeChat.chat.id %>">
+          <div>
+            <h3><%= activeChat.chat.subject %></h3>
+            <div class="muted small">
+              <%= statusLabels.chat[activeChat.chat.status] || activeChat.chat.status %>
+              <% if (activeChat.chat.order_number) { %> · заказ <a class="textlink" href="/order/<%= activeChat.chat.order_public_id %>"><%= activeChat.chat.order_number %></a><% } %>
+            </div>
+          </div>
+          <span class="status-badge status-<%= activeChat.chat.status %>"><%= statusLabels.chat[activeChat.chat.status] || activeChat.chat.status %></span>
+        </div>
+        <div class="chat-messages" data-chat-messages>
+          <% activeChat.messages.forEach(function (m) { %>
+            <div class="chat-msg chat-<%= m.sender_type %>" data-msg-id="<%= m.id %>">
+              <div class="chat-bubble"><%= m.body %></div>
+              <small class="muted"><%= m.sender_type === 'customer' ? 'Вы' : (m.sender_type === 'operator' ? 'Оператор' : 'Автоответ') %> · <%= formatDateTime(m.created_at) %></small>
+            </div>
+          <% }); %>
+        </div>
+        <% if (activeChat.chat.status === 'closed') { %>
+          <div class="inline-note"><p>Диалог закрыт. Создайте новое обращение в левой колонке, если вопрос остался.</p></div>
+        <% } else { %>
+          <form class="chat-form-row" method="post" action="/support/chats/<%= activeChat.chat.id %>/messages">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input class="field" type="text" name="body" maxlength="1000" placeholder="Напишите сообщение..." autocomplete="off" required>
+            <button class="btn primary" type="submit"><i data-lucide="send" class="icon"></i> Отправить</button>
+          </form>
+        <% } %>
+      <% } else { %>
+        <div class="empty support-empty">
+          <img src="/images/mascot/zombie.webp" alt="">
+          <h3>Чем помочь?</h3>
+          <p>Выберите обращение слева или создайте новое. Готовые ответы на частые вопросы появляются сразу после отправки.</p>
+          <div class="quick-grid">
+            <% quickEntries.slice(0, 4).forEach(function (q) { %>
+              <div class="quick-card"><b><%= q.label %></b><p class="small muted"><%= q.answer %></p></div>
+            <% }); %>
+          </div>
+        </div>
+      <% } %>
+    </section>
+  </div>
+</main>
+<%- include('../partials/footer') %>

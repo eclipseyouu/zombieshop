@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %></title>
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <link rel="stylesheet" href="/gateway-static/gateway.css">
+  <link rel="icon" href="/images/mascot/zombie.png">
+</head>
+<body class="gw-body gw-body--checkout">
+  <header class="gw-top">
+    <a class="gw-brand" href="/">
+      <span class="gw-brand-mark">Z</span>
+      <span>Zombie<b>Pay</b></span>
+    </a>
+    <nav class="gw-nav">
+      <span class="gw-badge">sandbox</span>
+      <a href="/" class="gw-link">О шлюзе</a>
+    </nav>
+  </header>
+
+  <main class="gw-main gw-main--checkout">
+    <section class="gw-pay-card" id="gw-pay-card" data-status="<%= payment.status %>" data-token="<%= payment.token %>">
+      <div class="gw-pay-head">
+        <div>
+          <span class="gw-eyebrow">Заказ <%= payment.order_number %></span>
+          <h1 class="gw-amount"><%= payment.amount_label %></h1>
+          <p class="gw-desc"><%= payment.description || 'Оплата цифрового товара в ZombieShop' %></p>
+        </div>
+        <span class="gw-status gw-status--<%= payment.status %>" id="gw-status-pill"><%= payment.status_label %></span>
+      </div>
+
+      <p class="gw-status-text" id="gw-status-desc"><%= payment.status_description %></p>
+      <div id="gw-error" class="gw-error" hidden></div>
+
+      <% if (payment.status === 'pending') { %>
+      <form id="gw-pay-form" class="gw-form" novalidate>
+        <div class="gw-field-label">Сценарий оплаты в песочнице</div>
+        <div class="gw-scenarios" role="radiogroup" aria-label="Сценарий оплаты">
+          <% Object.entries(scenarios).forEach(([key, s]) => { %>
+          <label class="gw-scenario <%= key === 'success' ? 'is-active' : '' %>">
+            <input type="radio" name="scenario" value="<%= key %>" <%= key === 'success' ? 'checked' : '' %>>
+            <span class="gw-scenario-dot" aria-hidden="true"></span>
+            <span class="gw-scenario-text">
+              <strong><%= s.title %></strong>
+              <small><%= s.description %></small>
+            </span>
+          </label>
+          <% }) %>
+        </div>
+
+        <div class="gw-card-fake" aria-hidden="true">
+          <div class="gw-card-top"><span class="gw-card-chip"></span><span class="gw-card-brand">ZOMBIE PAY</span></div>
+          <div class="gw-card-num">4242&nbsp; 4242&nbsp; 4242&nbsp; 4242</div>
+          <div class="gw-card-row"><span>ZOMBIE HOLDER</span><span>12/29</span></div>
+        </div>
+
+        <div class="gw-actions">
+          <button type="submit" class="gw-btn gw-btn--primary" id="gw-pay-btn">Оплатить <%= payment.amount_label %></button>
+          <button type="button" class="gw-btn gw-btn--ghost" id="gw-cancel-btn">Отменить платёж</button>
+        </div>
+        <p class="gw-note">Учебный режим: деньги не списываются, реальные карточные данные не нужны. Выберите сценарий и нажмите «Оплатить».</p>
+      </form>
+      <% } else if (payment.status === 'processing') { %>
+      <div class="gw-processing" id="gw-processing">
+        <span class="gw-spinner" aria-hidden="true"></span>
+        <div>
+          <strong>Банк обрабатывает платёж…</strong>
+          <small>Подтверждение придёт в магазин с задержкой. Страница обновится автоматически.</small>
+        </div>
+      </div>
+      <a class="gw-btn gw-btn--ghost" href="<%= payment.redirect_url || '/' %>" id="gw-return-link">Вернуться в магазин</a>
+      <% } else { %>
+      <div class="gw-result-mark gw-result-mark--<%= payment.status %>" aria-hidden="true">
+        <%= payment.status === 'succeeded' ? '✓' : payment.status === 'failed' ? '✕' : payment.status === 'expired' ? '◷' : '↩' %>
+      </div>
+      <a class="gw-btn gw-btn--primary" href="<%= payment.redirect_url || '/' %>" id="gw-return-link">Вернуться в магазин</a>
+      <% } %>
+
+      <footer class="gw-pay-foot">
+        <span>ZombiePay Sandbox · API v1</span>
+        <span>ID: <code><%= payment.id %></code></span>
+      </footer>
+    </section>
+
+    <aside class="gw-side">
+      <div class="gw-side-card">
+        <h2>Безопасность платежа</h2>
+        <ul>
+          <li>Магазин не доверяет браузеру: статус подтверждается по API и подписанному webhook.</li>
+          <li>Сумма и номер заказа сверяются с данными магазина.</li>
+          <li>Каждый платёж создаётся с уникальным Idempotency-Key.</li>
+        </ul>
+      </div>
+      <div class="gw-side-card gw-side-card--accent">
+        <h2>Учебная песочница</h2>
+        <p>Это отдельный сервис ZombiePay, имитирующий банк. Никакие реальные списания не производятся, а коды товаров в ZombieShop — демонстрационные.</p>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="gw-footer">
+    <span>ZombiePay Sandbox · платежи защищены подписью webhook</span>
+    <span><a href="/">Дашборд шлюза</a></span>
+  </footer>
+
+  <script>window.__GATEWAY__ = <%- gatewayData %>;</script>
+  <script src="/gateway-static/gateway.js"></script>
+</body>
+</html>

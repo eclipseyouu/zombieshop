@@ -1,0 +1,86 @@
+<%- include('../partials/head', { title, metaDescription }) %>
+<body class="<%= pageClass %>">
+<%- include('../partials/header') %>
+<main class="wrap page-main">
+  <%- include('../partials/flash') %>
+  <div class="breadcrumb"><a href="/">Главная</a> / <span>Личный кабинет</span></div>
+  <div class="sectionhead"><h2>Личный кабинет</h2></div>
+  <div class="account-layout">
+    <%- include('_nav') %>
+    <div class="account-main">
+      <div class="stats-grid">
+        <div class="panel stat-card"><span class="muted small">Заказы</span><b><%= stats.ordersCount %></b><small class="muted">оплачено: <%= stats.paidOrders %></small></div>
+        <div class="panel stat-card"><span class="muted small">Ключи</span><b><%= stats.keysCount %></b><small class="muted">полученные коды</small></div>
+        <div class="panel stat-card"><span class="muted small">Избранное</span><b><%= stats.favoritesCount %></b><small class="muted">товаров</small></div>
+        <div class="panel stat-card"><span class="muted small">Возвраты</span><b><%= stats.activeRefunds %></b><small class="muted">активных заявок</small></div>
+      </div>
+
+      <div class="panel">
+        <h3>Профиль</h3>
+        <form class="form-row" action="/account/profile" method="post">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <label class="form-field grow">
+            <span>Имя</span>
+            <input class="field" type="text" name="name" value="<%= currentUser.name %>" minlength="2" maxlength="60" required>
+          </label>
+          <label class="form-field grow">
+            <span>Email</span>
+            <input class="field" type="email" value="<%= currentUser.email %>" disabled>
+          </label>
+          <button class="btn primary" type="submit">Сохранить</button>
+        </form>
+      </div>
+
+      <div class="panel" id="password">
+        <h3>Смена пароля</h3>
+        <form class="form-stack" action="/account/password" method="post">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <label class="form-field">
+            <span>Текущий пароль</span>
+            <input class="field" type="password" name="currentPassword" autocomplete="current-password" required>
+          </label>
+          <div class="form-row">
+            <label class="form-field grow">
+              <span>Новый пароль</span>
+              <input class="field" type="password" name="newPassword" autocomplete="new-password" minlength="8" required>
+            </label>
+            <label class="form-field grow">
+              <span>Повторите новый пароль</span>
+              <input class="field" type="password" name="confirmPassword" autocomplete="new-password" minlength="8" required>
+            </label>
+          </div>
+          <button class="btn secondary" type="submit"><i data-lucide="key-round" class="icon"></i> Изменить пароль</button>
+          <p class="small muted">После смены пароля все другие сессии будут завершены.</p>
+        </form>
+      </div>
+
+      <div class="panel">
+        <div class="between">
+          <h3>Последние заказы</h3>
+          <a class="textlink" href="/account/orders">Все заказы <i data-lucide="arrow-right" class="icon"></i></a>
+        </div>
+        <% if (recentOrders.length) { %>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Заказ</th><th>Дата</th><th>Статус</th><th>Сумма</th><th></th></tr></thead>
+              <tbody>
+                <% recentOrders.forEach(function (o) { %>
+                  <tr>
+                    <td><b><%= o.order_number %></b></td>
+                    <td><%= formatDate(o.created_at) %></td>
+                    <td><span class="status-badge status-<%= o.status %>"><%= statusLabels.order[o.status] || o.status %></span></td>
+                    <td><%= formatRub(o.total) %></td>
+                    <td><a class="textlink" href="/order/<%= o.public_id %>">Открыть</a></td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <p class="muted small">Заказов пока нет. <a class="textlink" href="/catalog">Перейти в каталог</a></p>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../partials/footer') %>

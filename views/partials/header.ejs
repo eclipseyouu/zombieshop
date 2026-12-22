@@ -1,70 +1,59 @@
-<header class="site-header" id="siteHeader">
-  <div class="container header-inner">
-    <a class="brand" href="/" aria-label="ZombieShop — на главную">
-      <img class="brand-logo" src="/img/logo.png" alt="" width="46" height="46">
-      <span class="brand-name">Zombie<span>Shop</span></span>
-    </a>
-
-    <nav class="main-nav" aria-label="Основная навигация">
-      <a href="/catalog" class="<%= path.startsWith('/catalog') || path.startsWith('/product') ? 'is-active' : '' %>">Каталог</a>
-      <a href="/#how">Как это работает</a>
-      <a href="/#faq">Вопросы</a>
-      <a href="/docs" class="<%= path.startsWith('/docs') ? 'is-active' : '' %>">Документация</a>
-    </nav>
-
-    <form class="header-search" action="/catalog" method="get" role="search">
-      <label class="sr-only" for="headerSearch">Поиск по каталогу</label>
-      <input id="headerSearch" type="search" name="q" placeholder="Найти подписку…" value="<%= typeof q !== 'undefined' ? q : '' %>" maxlength="100" autocomplete="off">
-      <button type="submit" aria-label="Найти">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M20 20l-3.8-3.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-      </button>
-    </form>
-
-    <div class="header-actions">
-      <a class="icon-btn desktop-only <%= path === '/favorites' ? 'is-active' : '' %>" href="/favorites" aria-label="Избранное" title="Избранное">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 20.3l-1.45-1.32C5.4 14.36 2 11.28 2 7.5 2 4.42 4.42 2 7.5 2c1.74 0 3.41.81 4.5 2.09C13.09 2.81 14.76 2 16.5 2 19.58 2 22 4.42 22 7.5c0 3.78-3.4 6.86-8.55 11.48L12 20.3z" fill="currentColor"/></svg>
-      </a>
-      <a class="cart-btn" href="/cart" aria-label="Корзина, товаров: <%= cartCount %>">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 8V7a5 5 0 0 1 10 0v1h3l-1 12.5a1.5 1.5 0 0 1-1.5 1.4h-11A1.5 1.5 0 0 1 5 20.5L4 8h3zm2 0h6V7a3 3 0 0 0-6 0v1z" fill="currentColor"/></svg>
-        <span class="cart-btn-label">Корзина</span>
-        <span class="cart-count" data-cart-count><%= cartCount %></span>
-      </a>
-      <% if (currentUser) { %>
-        <a class="account-btn <%= path === '/account' ? 'is-active' : '' %>" href="/account" aria-label="Личный кабинет" title="<%= currentUser.name || currentUser.email %>">
-          <span class="avatar" aria-hidden="true"><%= String(currentUser.name || currentUser.email).trim().charAt(0).toUpperCase() %></span>
-        </a>
-      <% } else { %>
-        <a class="btn btn-ghost btn-sm desktop-only" href="/login">Войти</a>
-      <% } %>
-      <button class="burger" type="button" id="burger" aria-label="Открыть меню" aria-expanded="false" aria-controls="mobileMenu">
-        <span></span><span></span><span></span>
-      </button>
+<div class="topline">
+  <div class="wrap between">
+    <div><span class="pulse"></span>Цифровые товары с автоматической выдачей</div>
+    <div class="flex topline-links">
+      <a href="/#how">Как купить?</a>
+      <a href="/#faq">FAQ</a>
+      <% if (supportEnabled) { %><a href="/support">Поддержка</a><% } %>
+      <a href="/docs">Документация</a>
+      <span>RU · ₽ RUB</span>
     </div>
   </div>
+</div>
 
-  <div class="mobile-menu" id="mobileMenu" hidden>
-    <form class="mobile-search" action="/catalog" method="get" role="search">
-      <label class="sr-only" for="mobileSearch">Поиск по каталогу</label>
-      <input id="mobileSearch" type="search" name="q" placeholder="Найти подписку…" value="<%= typeof q !== 'undefined' ? q : '' %>" maxlength="100">
-      <button class="btn btn-primary btn-sm" type="submit">Найти</button>
+<header>
+  <div class="wrap nav">
+    <a class="logo" href="/" aria-label="ZombieShop — главная">
+      <span class="logoface"><img src="/images/mascot/zombie.webp" alt=""></span>
+      <span class="logo-text">Zombie<span>Shop</span></span>
+    </a>
+
+    <a class="btn primary catalogbtn" href="/catalog">
+      <i data-lucide="layout-grid" class="icon"></i>
+      <span>Каталог</span>
+    </a>
+
+    <form class="searchbox" action="/catalog" method="get" role="search">
+      <i data-lucide="search" class="icon"></i>
+      <input id="globalSearch" name="q" value="<%= currentPath === '/catalog' && currentQuery.q ? currentQuery.q : '' %>" placeholder="Найти подписку, игру или сервис..." autocomplete="off" aria-label="Поиск по каталогу">
+      <span class="keyhint">/</span>
     </form>
-    <nav aria-label="Мобильная навигация">
-      <a href="/catalog">Каталог</a>
-      <a href="/favorites">Избранное</a>
-      <a href="/cart">Корзина (<span data-cart-count><%= cartCount %></span>)</a>
-      <a href="/account">Личный кабинет</a>
-      <a href="/docs">Документация</a>
-      <a href="/#how">Как это работает</a>
-      <a href="/#faq">Частые вопросы</a>
+
+    <div class="navicons">
+      <a class="iconbtn" href="/favorites" aria-label="Избранное">
+        <i data-lucide="heart" class="icon"></i>
+        <span class="counter" id="favCount"><%= favCount ? favCount : '' %></span>
+      </a>
+      <a class="iconbtn" href="/cart" aria-label="Корзина">
+        <i data-lucide="shopping-bag" class="icon"></i>
+        <span class="counter" id="cartCount"><%= cartCount ? cartCount : '' %></span>
+      </a>
       <% if (currentUser) { %>
-        <form action="/logout" method="post" class="mobile-logout">
-          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <button class="btn btn-outline btn-sm" type="submit">Выйти (<%= currentUser.email %>)</button>
-        </form>
+        <% if (currentUser.role === 'admin') { %>
+          <a class="btn secondary login adminlink" href="/admin" title="Админ-панель">
+            <i data-lucide="shield" class="icon"></i><span>Админка</span>
+          </a>
+        <% } %>
+        <a class="btn secondary login" href="/account">
+          <i data-lucide="user-round" class="icon"></i>
+          <span><%= currentUser.name.split(' ')[0] %></span>
+        </a>
       <% } else { %>
-        <a href="/login">Войти</a>
-        <a href="/register">Регистрация</a>
+        <a class="btn secondary login" href="/login">
+          <i data-lucide="user-round" class="icon"></i>
+          <span>Войти</span>
+        </a>
       <% } %>
-    </nav>
+    </div>
   </div>
 </header>
