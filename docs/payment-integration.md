@@ -27,7 +27,8 @@
 4. Создаёт запись `payments` со статусом `created` и уникальным `idempotency_key` вида `pay_<order_public_id>_<random>`.
 5. Вызывает `provider.createPayment({ order, idempotencyKey, returnUrl })`:
    - `ZombiePayProvider` → `POST {ZOMBIEPAY_URL}/api/v1/payments` с Bearer-ключом и `Idempotency-Key`; тело: `amount` (копейки), `currency: "RUB"`, `order_number`, `description`, `return_url`, `metadata { order_public_id, order_id }`;
-   - провайдер возвращает `{ id, status, confirmation_url }`.
+   - `YooKassaProvider` → `POST {YOOKASSA_API_URL}/payments` с HTTP Basic (`shopId:secretKey`) и `Idempotency-Key`; тело: `amount.value` в рублях строкой, `currency: "RUB"`, `capture: true`, `confirmation.type: "redirect"`, `return_url`, `description`, `metadata { order_public_id, order_id, order_number, is_test }`;
+   - провайдер возвращает `{ id, status, confirmation_url }` (у ЮKassa статус `succeeded` может прийти уже в ответе на создание).
 6. Сохраняет `provider_payment_id`, `confirmation_url`, нормализованный статус платежа и заказа (`pending`/`processing`, либо терминальный при мгновенном ответе), пишет историю.
 7. Возвращает `confirmation_url` (страница checkout ZombiePay).
 
@@ -120,7 +121,15 @@
 4. При отклонении: `refund_requests.status = 'rejected'`, `admin_comment` сохраняется, заказ возвращается в `fulfilled` или `paid` (`OrderService.restoreStatusAfterRefund`).
 5. Повторный возврат того же платежа предотвращается проверкой существующих успешных возвратов и идемпотентным ключом.
 
-## 9. Обработка ошибок
+## 9. Тестовая оплата
+
+Кнопка «ТЕСТ ОПЛАТА» на `/checkout` (одна на странице) отправляет `POST /api/orders` с `testPayment: true` и отдельным `testIdempotencyKey`. `OrderService` создаёт заказ с `is_test=1`, `total = min(TEST_PAYMENT_AMOUNT, subtotal)` (в копейках), `discount = subtotal - total`, пропускает промокод и проверку обязательных ключей склада, создаёт платёж `provider='test'` со статусом `succeeded` и в той же транзакции вызывает `markPaid`, выдавая тестовые коды. Реальные ключи склада не расходуются. Тестовые заказы не входят в статистику выручки и запрещены к возврату (`REFUND_NOT_ALLOWED`).
+
+## 10. Альтернативный провайдер ЮKassa
+
+При `PAYMENT_PROVIDER=yookassa` используются ключи `YOOKASSA_SHOP_ID`/`YOOKASSA_SECRET_KEY`, адрес API `YOOKASSA_API_URL` и публичный `YOOKASSA_RETURN_URL`. Webhook `POST /api/webhooks/yookassa` не доверяет телу уведомления: статус, сумма, валюта, получатель и `metadata.order_number` сверяются через `getPayment`. Возврат выполняется через `POST /refunds`. Полная инструкция и ограничения — в `docs/yookassa.md`.
+
+## 11. Обработка ошибок
 
 | Ситуация | Ответ магазина |
 | --- | --- |
@@ -137,6 +146,6 @@
 | Повторная оплата `failed/cancelled` | Разрешена, резерв восстанавливается |
 | Слишком большое тело | `413 PAYLOAD_TOO_LARGE` |
 
-## 10. Диаграммы
+## 12. Диаграммы
 
 См. `docs/diagrams/04-sequence-success.md`, `05-sequence-failure.md`, `06-webhook-duplicate.md`, `08-order-states.md`, `09-payment-states.md`.

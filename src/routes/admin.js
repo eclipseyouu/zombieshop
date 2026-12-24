@@ -694,6 +694,7 @@ export function createAdminRouter({ services }) {
     const id = Number(req.params.id);
     try {
       supportService.adminReply(id, req.user.id, req.body?.body);
+      supportService.clearTyping(id, 'operator');
       res.redirect(`/admin/support/${id}#messages`);
     } catch (error) {
       if (error instanceof AppError) return flashError(res, error.message, `/admin/support/${id}`);
@@ -705,6 +706,8 @@ export function createAdminRouter({ services }) {
     const id = Number(req.params.id);
     try {
       supportService.closeChat(id);
+      supportService.clearTyping(id, 'operator');
+      supportService.clearTyping(id, 'customer');
       adminService.log(req.user.id, 'support.close', 'support_chat', id);
       setFlash(res, 'success', 'Диалог закрыт.');
       res.redirect(`/admin/support/${id}`);

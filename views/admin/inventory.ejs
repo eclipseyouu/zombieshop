@@ -19,7 +19,7 @@
 
       <div class="panel">
         <h3>Добавить ключи</h3>
-        <p class="muted small">В режиме <code>DELIVERY_MODE=inventory</code> каждый добавленный ключ увеличивает остаток тарифа. В демо-режиме ключи хранятся на складе, но коды генерируются автоматически.</p>
+        <p class="muted small">В режиме <code>DELIVERY_MODE=inventory</code> каждый добавленный ключ увеличивает остаток тарифа. При <code>DELIVERY_MODE=demo</code> ключи хранятся на складе, но коды генерируются автоматически.</p>
         <form class="form-stack" method="post" action="/admin/inventory">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <div class="form-row">

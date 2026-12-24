@@ -3,7 +3,7 @@
     <div class="footer-grid">
       <div>
         <a class="logo" href="/">
-          <span class="logoface"><img src="/images/mascot/zombie.webp" alt=""></span>
+          <span class="logoface"><img src="/images/mascot/zombie.webp?v=3" alt=""></span>
           <span class="logo-text">Zombie<span>Shop</span></span>
         </a>
         <p>Оживи свой цифровой мир. Подписки, игры и подарочные сертификаты в одном месте.</p>
@@ -18,25 +18,54 @@
       <div>
         <h4>Покупателям</h4>
         <a href="/account/orders">Мои покупки</a>
-        <a href="/#how">Как купить?</a>
-        <a href="/#faq">Частые вопросы</a>
-        <a href="/support">Поддержка</a>
+        <a href="/account/keys">Мои ключи</a>
+        <a href="/favorites">Избранное</a>
+        <a href="/account">Личный кабинет</a>
       </div>
       <div>
         <h4>Информация</h4>
-        <a href="/docs/user-guide">Руководство покупателя</a>
-        <a href="/docs/api">Оплата и API</a>
-        <a href="/docs/security">Безопасность</a>
-        <a href="/docs/deployment">Запуск и эксплуатация</a>
+        <a href="/#how">Как купить?</a>
+        <a href="/#faq">Частые вопросы</a>
+        <a href="/support#payment">Оплата и возврат</a>
+        <a href="/support">Поддержка</a>
       </div>
     </div>
     <div class="copyright between">
-      <span>© <%= currentYear %> ZombieShop. Учебный проект.</span>
-      <span>Демонстрационный режим · Реальные списания отключены</span>
-      <span>Powered by <b class="green">ZombiePay</b></span>
+      <span>© <%= currentYear %> ZombieShop. Все права защищены.</span>
+      <span>Цифровые товары · Мгновенная выдача · Поддержка</span>
+      <span>Оплата картой · Защищённое соединение</span>
     </div>
   </div>
 </footer>
+<% if (supportEnabled && currentPath !== '/support' && !currentPath.startsWith('/admin')) { %>
+<div class="support-widget" data-support-widget>
+  <button class="support-fab" type="button" data-support-toggle aria-label="Открыть чат поддержки" aria-expanded="false">
+    <img src="/images/mascot/zombie.webp?v=3" alt="">
+    <span class="support-fab-badge" data-support-unread hidden>0</span>
+  </button>
+  <section class="support-window" data-support-window aria-label="Чат поддержки" hidden>
+    <header class="support-window-head">
+      <div class="support-window-avatar"><img src="/images/mascot/zombie.webp?v=3" alt=""></div>
+      <div class="support-window-info">
+        <b>Поддержка ZombieShop</b>
+        <span data-support-status>онлайн · обычно отвечаем быстро</span>
+      </div>
+      <button class="support-window-close" type="button" data-support-close aria-label="Закрыть чат"><i data-lucide="x"></i></button>
+    </header>
+    <div class="support-messages" data-support-messages></div>
+    <div class="support-quick" data-support-quick aria-label="Быстрые вопросы">
+      <button type="button" data-quick-key="how_to_get">Как получить товар?</button>
+      <button type="button" data-quick-key="payment_failed">Не прошла оплата</button>
+      <button type="button" data-quick-key="activate">Как активировать код?</button>
+      <button type="button" data-quick-key="refund">Как оформить возврат?</button>
+    </div>
+    <form class="support-compose" data-support-form>
+      <input class="field" type="text" name="body" maxlength="1000" placeholder="Напишите сообщение..." autocomplete="off" aria-label="Сообщение" required>
+      <button class="btn primary" type="submit" aria-label="Отправить сообщение"><i data-lucide="send" class="icon"></i></button>
+    </form>
+  </section>
+</div>
+<% } %>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 </body>
 </html>

@@ -14,6 +14,7 @@
   var payBtn = document.getElementById('gw-pay-btn');
   var cancelBtn = document.getElementById('gw-cancel-btn');
   var pollTimer = null;
+  var payLabel = payBtn ? payBtn.textContent : '';
 
   function showError(message) {
     if (!errorBox) return;
@@ -66,9 +67,9 @@
       card.insertBefore(existing, card.querySelector('.gw-pay-foot'));
     }
     var small = existing.querySelector('small');
-    if (small) small.textContent = message || 'Подтверждение придёт в магазин с задержкой. Страница обновится автоматически.';
+    if (small) small.textContent = message || 'Подтверждение поступит автоматически. Страница обновится сама.';
     setPill('processing', 'Обрабатывается');
-    if (desc) desc.textContent = message || 'Банк обрабатывает платёж. Подтверждение придёт с задержкой.';
+    if (desc) desc.textContent = message || 'Банк обрабатывает платёж. Подтверждение поступит автоматически.';
     startPolling(url);
   }
 
@@ -88,26 +89,102 @@
     }, 800);
   }
 
+  function digitsOnly(value) {
+    return String(value || '').replace(/\D/g, '');
+  }
+
+  function fieldError(input, message) {
+    var error = document.getElementById(input.id + '-error');
+    if (error) {
+      error.textContent = message || '';
+      error.hidden = !message;
+    }
+    input.classList.toggle('is-invalid', Boolean(message));
+    if (message) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+  }
+
+  function clearFieldErrors() {
+    if (!form) return;
+    Array.prototype.slice.call(form.querySelectorAll('input')).forEach(function (input) {
+      fieldError(input, '');
+    });
+  }
+
+  function validateCard() {
+    var number = document.getElementById('gw-card-number');
+    var expiry = document.getElementById('gw-card-expiry');
+    var cvc = document.getElementById('gw-card-cvc');
+    var holder = document.getElementById('gw-card-holder');
+    var cardDigits = digitsOnly(number.value);
+    var expiryDigits = digitsOnly(expiry.value);
+    var cvcDigits = digitsOnly(cvc.value);
+    var firstInvalid = null;
+
+    clearFieldErrors();
+    if (cardDigits.length !== 16) {
+      fieldError(number, 'Введите 16 цифр номера карты');
+      firstInvalid = firstInvalid || number;
+    }
+    var month = Number(expiryDigits.slice(0, 2));
+    var year = Number(expiryDigits.slice(2, 4));
+    var now = new Date();
+    var expired = year < (now.getFullYear() % 100) || (year === now.getFullYear() % 100 && month < now.getMonth() + 1);
+    if (expiryDigits.length !== 4 || month < 1 || month > 12 || expired) {
+      fieldError(expiry, 'Укажите срок действия в формате ММ/ГГ');
+      firstInvalid = firstInvalid || expiry;
+    }
+    if (cvcDigits.length < 3 || cvcDigits.length > 4) {
+      fieldError(cvc, 'Введите 3 или 4 цифры с обратной стороны карты');
+      firstInvalid = firstInvalid || cvc;
+    }
+    if (holder.value.trim().length < 2) {
+      fieldError(holder, 'Укажите имя, как на карте');
+      firstInvalid = firstInvalid || holder;
+    }
+    if (firstInvalid) {
+      showError('Проверьте данные карты и попробуйте ещё раз.');
+      firstInvalid.focus();
+      return null;
+    }
+    return cardDigits;
+  }
+
   if (form) {
-    var radios = Array.prototype.slice.call(form.querySelectorAll('input[name="scenario"]'));
-    radios.forEach(function (radio) {
-      radio.addEventListener('change', function () {
-        form.querySelectorAll('.gw-scenario').forEach(function (label) {
-          label.classList.toggle('is-active', label.querySelector('input').checked);
-        });
-      });
+    var numberInput = document.getElementById('gw-card-number');
+    var expiryInput = document.getElementById('gw-card-expiry');
+    var cvcInput = document.getElementById('gw-card-cvc');
+    var holderInput = document.getElementById('gw-card-holder');
+
+    numberInput.addEventListener('input', function () {
+      var digits = digitsOnly(numberInput.value).slice(0, 16);
+      numberInput.value = digits.replace(/(.{4})/g, '$1 ').trim();
+      fieldError(numberInput, '');
+    });
+    expiryInput.addEventListener('input', function () {
+      var digits = digitsOnly(expiryInput.value).slice(0, 4);
+      expiryInput.value = digits.length > 2 ? digits.slice(0, 2) + '/' + digits.slice(2) : digits;
+      fieldError(expiryInput, '');
+    });
+    cvcInput.addEventListener('input', function () {
+      cvcInput.value = digitsOnly(cvcInput.value).slice(0, 4);
+      fieldError(cvcInput, '');
+    });
+    holderInput.addEventListener('input', function () {
+      holderInput.value = holderInput.value.replace(/[^A-Za-zА-Яа-яЁё .'-]/g, '').toUpperCase();
+      fieldError(holderInput, '');
     });
 
     form.addEventListener('submit', function (event) {
       event.preventDefault();
       hideError();
-      var selected = form.querySelector('input[name="scenario"]:checked');
-      var scenario = selected ? selected.value : 'success';
+      var cardDigits = validateCard();
+      if (!cardDigits) return;
       if (payBtn) {
         payBtn.disabled = true;
         payBtn.textContent = 'Обрабатываем платёж…';
       }
-      postJson('/checkout/' + encodeURIComponent(token) + '/pay', { scenario: scenario })
+      postJson('/checkout/' + encodeURIComponent(token) + '/pay', { cardLast4: cardDigits.slice(-4) })
         .then(function (result) {
           if (result.pending || result.status === 'processing') {
             showProcessing(result.message, result.redirect_url);
@@ -128,7 +205,7 @@
           showError(error.message || 'Не удалось оплатить. Попробуйте ещё раз.');
           if (payBtn) {
             payBtn.disabled = false;
-            payBtn.textContent = 'Оплатить ' + (data.amountLabel || '');
+            payBtn.textContent = payLabel;
           }
         });
     });
@@ -152,7 +229,6 @@
     });
   }
 
-  // If the checkout page is opened (or refreshed) while the bank is still processing a delayed payment, poll for completion.
   if (!form && status === 'processing') {
     startPolling(card.querySelector('#gw-return-link') ? card.querySelector('#gw-return-link').getAttribute('href') : null);
   }

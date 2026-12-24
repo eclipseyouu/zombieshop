@@ -41,7 +41,7 @@
                     <td><code class="small"><%= e.event_id || '—' %></code></td>
                     <td><%= e.type || '—' %></td>
                     <td class="small"><%= e.payment_id || '—' %><div class="muted"><%= e.order_number || '' %></div></td>
-                    <td><%= e.signature_valid ? '✓ валидна' : '✗ неверна' %></td>
+                    <td><%= e.provider === 'yookassa' ? '✓ API' : (e.signature_valid ? '✓ валидна' : '✗ неверна') %></td>
                     <td><span class="status-badge result-<%= e.result %>"><%= e.result %></span></td>
                     <td><%= e.attempts %></td>
                     <td class="small">

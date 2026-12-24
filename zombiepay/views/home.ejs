@@ -6,7 +6,7 @@
   <title><%= title %></title>
   <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/gateway-static/gateway.css">
-  <link rel="icon" href="/images/mascot/zombie.png">
+  <link rel="icon" href="/images/mascot/zombie.png?v=3">
 </head>
 <body class="gw-body">
   <header class="gw-top">
@@ -15,22 +15,21 @@
       <span>Zombie<b>Pay</b></span>
     </a>
     <nav class="gw-nav">
-      <a href="/" class="gw-link">Дашборд шлюза</a>
-      <span class="gw-badge">sandbox</span>
+      <a href="/" class="gw-link">Платежи</a>
     </nav>
   </header>
 
   <main class="gw-main gw-main--wide">
     <section class="gw-hero">
       <div>
-        <span class="gw-eyebrow">Отдельный платёжный сервис</span>
-        <h1>ZombiePay <span>Sandbox</span></h1>
-        <p>Учебный платёжный шлюз для ZombieShop: принимает платежи по API, показывает страницу оплаты со сценариями и доставляет подписанные webhook-события в магазин.</p>
+        <span class="gw-eyebrow">Платёжный сервис</span>
+        <h1>ZombiePay</h1>
+        <p>Платёжный шлюз для ZombieShop: принимает оплату банковской картой и передаёт подтверждение платежа в магазин.</p>
       </div>
       <div class="gw-hero-stats">
         <div class="gw-stat"><strong><%= Object.values(stats.paymentsByStatus).reduce((a, b) => a + b, 0) %></strong><span>платежей всего</span></div>
         <div class="gw-stat"><strong><%= stats.paymentsByStatus.succeeded || 0 %></strong><span>успешных</span></div>
-        <div class="gw-stat"><strong><%= stats.webhooksByStatus.delivered || 0 %></strong><span>webhook доставлено</span></div>
+        <div class="gw-stat"><strong><%= stats.webhooksByStatus.delivered || 0 %></strong><span>подтверждений доставлено</span></div>
         <div class="gw-stat"><strong><%= stats.webhooksByStatus.pending || 0 %></strong><span>в очереди</span></div>
       </div>
     </section>
@@ -45,7 +44,7 @@
       <% } else { %>
       <div class="gw-table-wrap">
         <table class="gw-table">
-          <thead><tr><th>Платёж</th><th>Заказ</th><th>Сумма</th><th>Сценарий</th><th>Статус</th><th>Создан</th></tr></thead>
+          <thead><tr><th>Платёж</th><th>Заказ</th><th>Сумма</th><th>Способ</th><th>Статус</th><th>Создан</th></tr></thead>
           <tbody>
             <% payments.forEach((p) => { %>
             <tr>
@@ -56,7 +55,7 @@
                 <% if (p.status === 'pending' || p.status === 'processing') { %>
                   <a href="/checkout/<%= p.confirmation_token %>">Страница оплаты</a>
                 <% } else { %>
-                  <%= p.scenario %>
+                  <%= p.payment_method === 'card' ? 'Карта' : '—' %>
                 <% } %>
               </td>
               <td><span class="gw-status gw-status--<%= p.status %>"><%= statusLabels[p.status] || p.status %></span></td>
@@ -71,7 +70,7 @@
 
     <section class="gw-panel">
       <div class="gw-panel-head">
-        <h2>Доставка webhook</h2>
+        <h2>Доставка подтверждений</h2>
         <span class="gw-hint">POST <%= configWebhookHint || '/api/webhooks/zombiepay' %></span>
       </div>
       <% if (!events.length) { %>
@@ -88,7 +87,7 @@
               <td><%= e.shop_order_number %></td>
               <td><%= e.attempts %></td>
               <td><%= e.last_status_code ?? '—' %></td>
-              <td><span class="gw-status gw-status--event-<%= e.status %>"><%= e.status %></span></td>
+              <td><span class="gw-status gw-status--event-<%= e.status %>"><%= e.status === 'delivered' ? 'Доставлено' : e.status === 'pending' ? 'В очереди' : 'Ошибка' %></span></td>
               <td class="gw-cell-error"><%= e.last_error || '—' %></td>
             </tr>
             <% }) %>
@@ -101,17 +100,17 @@
     <section class="gw-panel gw-panel--info">
       <h2>Как это работает</h2>
       <div class="gw-info-grid">
-        <div><strong>API v1</strong><p><code>POST /api/v1/payments</code> с заголовком <code>Idempotency-Key</code> и <code>Authorization: Bearer …</code>. Повторный запрос с тем же ключом вернёт тот же платёж.</p></div>
-        <div><strong>Страница оплаты</strong><p><code>GET /checkout/:token</code> — интерактивный выбор сценария: успех, отказ, недостаточно средств, отмена, истечение, задержка, дубль и повтор webhook.</p></div>
-        <div><strong>Webhook</strong><p>События подписываются HMAC-SHA256 от строки <code>timestamp.rawBody</code>. При ошибке доставки шлюз повторяет попытки с задержкой.</p></div>
-        <div><strong>Возвраты</strong><p><code>POST /api/v1/payments/:id/refunds</code> с <code>Idempotency-Key</code>. Параметр <code>simulate_failure</code> позволяет проверить неуспешный возврат.</p></div>
+        <div><strong>Создание платежа</strong><p><code>POST /api/v1/payments</code> с заголовком <code>Idempotency-Key</code> и <code>Authorization: Bearer …</code>. Повторный запрос с тем же ключом вернёт тот же платёж.</p></div>
+        <div><strong>Страница оплаты</strong><p><code>GET /checkout/:token</code> — покупатель вводит данные банковской карты и подтверждает платёж.</p></div>
+        <div><strong>Подтверждение</strong><p>События подписываются HMAC-SHA256 от строки <code>timestamp.rawBody</code>. При ошибке доставки шлюз повторяет попытки с задержкой.</p></div>
+        <div><strong>Возвраты</strong><p><code>POST /api/v1/payments/:id/refunds</code> с <code>Idempotency-Key</code>. Повторный запрос с тем же ключом не создаёт второй возврат.</p></div>
       </div>
     </section>
   </main>
 
   <footer class="gw-footer">
-    <span>ZombiePay Sandbox · учебный проект, реальные списания не производятся</span>
-    <span><a href="/health">/health</a></span>
+    <span>ZombiePay · безопасные платежи</span>
+    <span><a href="/health">Статус сервиса</a></span>
   </footer>
 </body>
 </html>

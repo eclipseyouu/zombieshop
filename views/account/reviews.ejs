@@ -27,8 +27,8 @@
                   </select>
                 </label>
                 <label class="form-field grow">
-                  <span>Текст отзыва</span>
-                  <textarea class="field" name="text" rows="2" minlength="10" maxlength="2000" required><%= r.text %></textarea>
+                  <span>Комментарий (необязательно)</span>
+                  <textarea class="field" name="text" rows="2" maxlength="2000" placeholder="Можно оставить только звёзды"><%= r.text %></textarea>
                 </label>
               </div>
               <div class="flex">
@@ -41,9 +41,9 @@
         <% }); %>
       <% } else { %>
         <div class="panel empty">
-          <img src="/images/mascot/zombie.webp" alt="">
+          <img src="/images/mascot/zombie.webp?v=3" alt="">
           <h3>Отзывов пока нет</h3>
-          <p>Отзывы можно оставлять на странице товара после покупки и выдачи кода.</p>
+          <p>Отзывы можно оставлять сразу после покупки на странице заказа или на странице товара.</p>
           <a class="btn primary" href="/catalog">Перейти в каталог</a>
         </div>
       <% } %>

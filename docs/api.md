@@ -39,18 +39,20 @@
 }
 ```
 
+`customerName` необязателен (при пустом значении сохраняется «Покупатель»). Для тестового заказа на товары из корзины передаётся `"testPayment": true`: промокод не применяется, сумма равна `TEST_PAYMENT_AMOUNT` (не больше стоимости товаров), заказ получает `is_test=1`, сразу переводится в `fulfilled` с тестовыми кодами, а склад не расходуется. Если `TEST_PAYMENT_ENABLED=false`, запрос отклоняется с `400 TEST_PAYMENT_DISABLED`.
+
 Ответ (201, либо 200 при повторе с тем же `Idempotency-Key`):
 
 ```json
 {
   "success": true,
   "reused": false,
-  "order": { "public_id": "…", "order_number": "ZMB-2026-00001", "status": "created", "total": 89900, "email": "ivan@example.com" },
+  "order": { "public_id": "…", "order_number": "ZMB-2026-00001", "status": "created", "total": 89900, "is_test": false, "email": "ivan@example.com" },
   "redirect_url": "/order/…"
 }
 ```
 
-Оплата запускается отдельным запросом `POST /api/orders/:publicId/pay`. Ответ содержит `confirmation_url` и `redirect_url` (адрес страницы ZombiePay).
+Оплата запускается отдельным запросом `POST /api/orders/:publicId/pay`. Ответ содержит `confirmation_url` и `redirect_url`: для ZombiePay это страница оплаты шлюза, для ЮKassa — `confirmation_url` провайдера.
 
 `GET /api/orders/:publicId/status` возвращает `{ success, order_status, paid, payment_status }`. Доступ: владелец заказа, администратор или любой обладатель публичной ссылки гостевого заказа.
 
@@ -84,6 +86,8 @@
 Коды ответа: `200` — обработано, дубликат (`status: "duplicate"`) или проигнорировано (`status: "ignored"`, `reason: "payment_not_found"`); `400` — несоответствие суммы/валюты/номера заказа или некорректный payload; `401` — неверная, отсутствующая или просроченная подпись; `502` — провайдер недоступен или платёж не найден при сверке.
 
 Некорректный JSON в теле запроса возвращает `400` с кодом `INVALID_JSON`. Неверная подпись фиксируется в `webhook_events` с `signature_valid = 0` и `result = "invalid_signature"`.
+
+`POST /api/webhooks/yookassa` принимает уведомления ЮKassa без HMAC-подписи и всегда проверяет платёж через `GET /payments/:id` с Basic-авторизацией магазина. Проверяются `id`, получатель, статус, сумма, валюта и `metadata.order_number`; тело уведомления не используется для смены суммы или статуса. Ответы: `200` — обработано/дубликат/неизвестное событие, `400` — некорректный payload или несовпадение данных, `502` — ошибка или недоступность API ЮKassa (повтор уведомления). Подробности — в `docs/yookassa.md`.
 
 ## 5. ZombiePay: мерчант-API
 

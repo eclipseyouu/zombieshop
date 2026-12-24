@@ -4,7 +4,7 @@
 <main class="wrap page-main auth-wrap">
   <%- include('../partials/flash') %>
   <div class="panel auth-card">
-    <div class="auth-mascot"><img src="/images/mascot/zombie.webp" alt=""></div>
+    <div class="auth-mascot"><img src="/images/mascot/zombie.webp?v=3" alt=""></div>
     <h1>Вход в аккаунт</h1>
     <p class="muted">История заказов, сохранённые коды и отзывы — всё в одном месте.</p>
     <% if (error) { %>
@@ -17,11 +17,14 @@
         <span>Email</span>
         <input class="field" type="email" name="email" value="<%= email %>" autocomplete="email" required autofocus>
       </label>
-      <label class="form-field">
-        <span>Пароль</span>
-        <input class="field" type="password" name="password" autocomplete="current-password" required>
-      </label>
-      <label class="check"><input type="checkbox" name="remember" value="1"> <span>Запомнить меня на 30 дней</span></label>
+      <div class="form-field">
+        <span id="login-password-label">Пароль</span>
+        <div class="password-control">
+          <input class="field" id="login-password" type="password" name="password" autocomplete="current-password" aria-labelledby="login-password-label" required>
+          <button class="password-toggle" type="button" data-password-toggle aria-label="Показать пароль" aria-pressed="false"><i data-lucide="eye" class="icon"></i></button>
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" name="remember" value="1"> <span>Запомнить меня</span></label>
       <button class="btn primary full" type="submit"><i data-lucide="log-in" class="icon"></i> Войти</button>
     </form>
     <p class="auth-switch">Нет аккаунта? <a class="textlink" href="/register<%= next && next !== '/account' ? '?next=' + encodeURIComponent(next) : '' %>">Зарегистрироваться</a></p>

@@ -41,7 +41,7 @@
             <% } %>
           </div>
           <% if (view.chat.status === 'open') { %>
-            <form class="form-stack" method="post" action="/admin/support/<%= view.chat.id %>/reply">
+            <form class="form-stack" data-admin-chat-form method="post" action="/admin/support/<%= view.chat.id %>/reply">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
               <label class="form-field">
                 <span>Ответ покупателю</span>

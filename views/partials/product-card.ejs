@@ -29,6 +29,7 @@
       </div>
       <% if (product.defaultVariantId && product.inStock) { %>
         <button class="addcart" type="button" data-add-variant="<%= product.defaultVariantId %>" aria-label="Добавить «<%= product.name %>» в корзину"><i data-lucide="shopping-bag"></i></button>
+        <a class="addcart addcart-go" href="/cart" data-go-cart hidden>В корзину</a>
       <% } else { %>
         <span class="addcart disabled" aria-label="Нет в наличии"><i data-lucide="ban"></i></span>
       <% } %>

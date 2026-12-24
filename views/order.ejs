@@ -25,10 +25,57 @@
       <div class="muted small">Создан <%= formatDateTime(view.order.created_at) %> · <%= view.order.email %></div>
     </div>
     <div class="order-head-right">
-      <span class="status-badge status-<%= view.order.status %>"><%= statusLabels.order[view.order.status] || view.order.status %></span>
+      <div class="order-badges">
+        <span class="status-badge status-<%= view.order.status %>"><%= statusLabels.order[view.order.status] || view.order.status %></span>
+      </div>
       <div class="order-total"><%= formatRub(view.order.total) %></div>
     </div>
   </div>
+
+  <% if (reviewItems.length) { %>
+    <section class="panel order-reviews" id="reviews">
+      <div class="sectionhead">
+        <h2><i data-lucide="star" class="icon"></i> Оцените покупку</h2>
+        <span class="muted small">Можно просто поставить звёзды — комментарий необязателен</span>
+      </div>
+      <div class="order-review-list">
+        <% reviewItems.forEach(function (entry) { var item = entry.item; var eligibility = entry.eligibility; %>
+          <div class="order-review-item">
+            <div class="order-review-head">
+              <a class="cart-name" href="/product/<%= item.product_slug %>"><%= item.product_name %></a>
+              <span class="muted small"><%= item.variant_title %></span>
+            </div>
+            <% if (eligibility.canReview) { %>
+              <%- include('partials/review-form', {
+                reviewSlug: item.product_slug,
+                reviewUid: 'order-' + item.id,
+                returnTo: '/order/' + view.order.public_id,
+                formClass: 'review-form review-form-order',
+                heading: ''
+              }) %>
+            <% } else if (eligibility.reason === 'ALREADY_REVIEWED') { %>
+              <div class="order-review-done">
+                <i data-lucide="check-circle-2" class="icon"></i>
+                <span>Вы уже оставили отзыв</span>
+                <span class="stars" aria-label="Оценка <%= eligibility.existingReview.rating %> из 5"><%= '★'.repeat(eligibility.existingReview.rating) %><span class="muted"><%= '★'.repeat(5 - eligibility.existingReview.rating) %></span></span>
+                <a class="textlink" href="/account/reviews">Мои отзывы</a>
+              </div>
+            <% } %>
+          </div>
+        <% }); %>
+      </div>
+    </section>
+  <% } else if (reviewLoginRequired) { %>
+    <section class="panel order-reviews" id="reviews">
+      <div class="between order-review-login">
+        <div>
+          <h3><i data-lucide="star" class="icon"></i> Понравилась покупка?</h3>
+          <p class="small muted">Войдите в аккаунт, чтобы оставить отзыв — достаточно просто поставить звёзды.</p>
+        </div>
+        <a class="btn primary" href="/login?next=<%= encodeURIComponent('/order/' + view.order.public_id) %>">Войти и оценить</a>
+      </div>
+    </section>
+  <% } %>
 
   <div class="order-layout">
     <div class="order-main">
@@ -106,7 +153,7 @@
           <% } %>
           <% if (view.refunds.length) { %>
             <div class="refund-attempts">
-              <b class="small">Попытки возврата у провайдера</b>
+              <b class="small">История возвратов</b>
               <% view.refunds.forEach(function (r) { %>
                 <div class="summary-row small">
                   <span>#<%= r.id %> · <%= formatDateTime(r.created_at) %> · <%= statusLabels.refund[r.status] || r.status %></span>
@@ -164,12 +211,8 @@
       <div class="panel summary">
         <h3>Оплата</h3>
         <% if (view.payment) { %>
-          <div class="summary-row"><span>Провайдер</span><b><%= view.payment.provider %></b></div>
           <div class="summary-row"><span>Статус платежа</span><b><%= statusLabels.payment[view.payment.status] || view.payment.status %></b></div>
           <div class="summary-row"><span>Сумма</span><b><%= formatRub(view.payment.amount) %></b></div>
-          <% if (view.payment.provider_payment_id) { %>
-            <div class="summary-row small muted"><span>ID у провайдера</span><code><%= view.payment.provider_payment_id %></code></div>
-          <% } %>
           <% if (view.payment.error_message) { %>
             <div class="field-error"><%= view.payment.error_message %></div>
           <% } %>

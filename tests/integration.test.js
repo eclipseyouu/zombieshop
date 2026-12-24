@@ -20,6 +20,7 @@ test('public pages render with 200 and security headers', async (t) => {
   assert.equal(home.status, 200);
   assert.match(home.text, /ZombieShop/i);
   assert.match(home.text, /name="csrf-token"/);
+  assert.match(home.text, /data-support-widget/);
   assert.ok(home.headers['content-security-policy'], 'CSP header must be present');
   assert.match(home.headers['content-security-policy'], /script-src 'self'/);
   assert.match(home.headers['content-security-policy'], /frame-ancestors 'none'/);
@@ -29,7 +30,7 @@ test('public pages render with 200 and security headers', async (t) => {
 
   const pages = [
     '/catalog', '/catalog?category=ai', '/catalog?q=chatgpt', '/catalog?sort=price_asc',
-    '/favorites', '/cart', '/support', '/login', '/register', '/docs'
+    '/favorites', '/cart', '/support', '/login', '/register'
   ];
   for (const path of pages) {
     const res = await agent.get(path);
@@ -40,13 +41,16 @@ test('public pages render with 200 and security headers', async (t) => {
   const product = await agent.get('/product/chatgpt-plus');
   assert.equal(product.status, 200);
   assert.match(product.text, /ChatGPT Plus/i);
+  assert.match(product.text, /\/images\/logos\/openai\.svg/);
 
-  const docsSlugs = ['user-guide', 'admin-guide', 'architecture', 'api', 'security', 'testing', 'deployment'];
-  for (const slug of docsSlugs) {
-    const res = await agent.get(`/docs/${slug}`);
-    assert.equal(res.status, 200, `GET /docs/${slug}`);
-    assert.ok(res.text.length > 2000, `/docs/${slug} too short`);
+  for (const [slug, logo] of [
+    ['canva-pro', 'canva'], ['claude-pro', 'claude'], ['xbox-game-pass-ultimate', 'xbox'], ['capcut-pro', 'capcut']
+  ]) {
+    const card = await agent.get(`/product/${slug}`);
+    assert.equal(card.status, 200, `GET /product/${slug}`);
+    assert.match(card.text, new RegExp(`/images/logos/${logo}\\.svg`), `${slug} must use local ${logo} logo`);
   }
+  assert.equal((await agent.get('/product/midjourney-standard')).status, 404);
 
   const robots = await agent.get('/robots.txt');
   assert.equal(robots.status, 200);
@@ -60,7 +64,8 @@ test('public pages render with 200 and security headers', async (t) => {
 
   assert.equal((await agent.get('/nonexistent-page-xyz')).status, 404);
   assert.equal((await agent.get('/product/no-such-product')).status, 404);
-  assert.equal((await agent.get('/docs/no-such-doc')).status, 404);
+  assert.equal((await agent.get('/docs')).status, 404);
+  assert.equal((await agent.get('/docs/user-guide')).status, 404);
   assert.equal((await agent.get('/order/not-a-real-order')).status, 404);
 });
 
@@ -81,6 +86,10 @@ test('catalog search, filters and category pages', async (t) => {
   const sortedDesc = await agent.get('/catalog?sort=price_desc');
   assert.equal(sortedDesc.status, 200);
   assert.notEqual(sorted.text, sortedDesc.text);
+
+  const productCount = db(stack).prepare('SELECT COUNT(*) AS c FROM products').get().c;
+  assert.equal(productCount, 19);
+  assert.equal(db(stack).prepare("SELECT COUNT(*) AS c FROM products WHERE slug = 'midjourney-standard'").get().c, 0);
 
   const cats = db(stack).prepare('SELECT slug FROM categories ORDER BY id').all();
   assert.ok(cats.length >= 5);
@@ -204,6 +213,7 @@ test('guest checkout with promo code and successful payment fulfills order', asy
   const orderPage = await agent.get(`/order/${publicId}`);
   assert.equal(orderPage.status, 200);
   assert.match(orderPage.text, /ZMB-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}/);
+  assert.match(orderPage.text, /Войти и оценить/);
   assert.equal((await agent.get(`/order/${publicId}`)).status, 200);
 
   const deliveries = db(stack).prepare('SELECT COUNT(*) AS c FROM deliveries WHERE order_id = ?').get(order.id).c;
@@ -464,6 +474,8 @@ test('logged-in purchase delivers keys to account and supports reviews', async (
 
   const orderPage = await agent.get(`/order/${publicId}`);
   assert.ok(orderPage.text.includes(code));
+  assert.match(orderPage.text, /Оцените покупку/);
+  assert.match(orderPage.text, /name="rating"/);
 
   const reviewText = 'Отличная подписка, код пришёл сразу после оплаты.';
   let csrf = await csrfFor(agent, '/product/chatgpt-plus');
@@ -471,6 +483,7 @@ test('logged-in purchase delivers keys to account and supports reviews', async (
     .type('form')
     .send({ _csrf: csrf, rating: '5', text: reviewText });
   assert.equal(created.status, 302);
+  assert.equal(created.headers.location, '/product/chatgpt-plus#reviews');
 
   const review = db(stack).prepare('SELECT * FROM reviews WHERE user_id = ? AND product_id = 1').get(order.user_id);
   assert.ok(review, 'review must be created');
@@ -479,6 +492,8 @@ test('logged-in purchase delivers keys to account and supports reviews', async (
 
   const productPage = await agent.get('/product/chatgpt-plus');
   assert.ok(productPage.text.includes(reviewText));
+  const reviewedOrderPage = await agent.get(`/order/${publicId}`);
+  assert.match(reviewedOrderPage.text, /Вы уже оставили отзыв/);
 
   const duplicate = await agent.post('/product/chatgpt-plus/reviews')
     .type('form')
@@ -502,6 +517,20 @@ test('logged-in purchase delivers keys to account and supports reviews', async (
   const removed = await agent.post(`/account/reviews/${review.id}`).type('form').send({ _csrf: csrf, _action: 'delete' });
   assert.equal(removed.status, 302);
   assert.equal(db(stack).prepare('SELECT COUNT(*) AS c FROM reviews WHERE id = ?').get(review.id).c, 0);
+
+  csrf = await csrfFor(agent, `/order/${publicId}`);
+  const starsOnly = await agent.post('/product/chatgpt-plus/reviews').type('form').send({
+    _csrf: csrf, rating: '3', text: '', returnTo: `/order/${publicId}`
+  });
+  assert.equal(starsOnly.status, 302);
+  assert.equal(starsOnly.headers.location, `/order/${publicId}#reviews`);
+  const starReview = db(stack).prepare('SELECT * FROM reviews WHERE user_id = ? AND product_id = 1').get(order.user_id);
+  assert.ok(starReview, 'rating-only review must be created');
+  assert.equal(starReview.rating, 3);
+  assert.equal(starReview.text, '');
+  assert.equal((await agent.get('/product/chatgpt-plus')).status, 200);
+  const orderAfterStars = await agent.get(`/order/${publicId}`);
+  assert.match(orderAfterStars.text, /Вы уже оставили отзыв/);
 
   const notBuyer = newAgent(stack.app);
   const buyer2 = await registerUser(notBuyer, { name: 'NoBuy', password: 'Passw0rd123' });
@@ -655,7 +684,18 @@ test('support chat: guest creates chat, admin replies, guest reads and chat clos
 
   const apiMessage = await guest.post(`/api/support/chats/${chatId}/messages`).set('X-CSRF-Token', csrf).send({ body: 'Уточняю: заказ ZMB-2026-00001.' });
   assert.equal(apiMessage.status, 201);
-  assert.ok(apiMessage.body.messages.length >= 1);
+  assert.equal(apiMessage.body.messages.length, 2);
+  assert.equal(apiMessage.body.messages[1].sender_type, 'system');
+  assert.equal(apiMessage.body.messages[1].body, 'Оператор скоро с вами свяжется.');
+  const customerMessageId = apiMessage.body.messages[0].id;
+
+  const chatList = await guest.get('/api/support/chats');
+  assert.equal(chatList.status, 200);
+  assert.ok(chatList.body.chats.some((chat) => chat.id === chatId));
+
+  const guestTyping = await guest.post(`/api/support/chats/${chatId}/typing`).set('X-CSRF-Token', csrf).send({});
+  assert.equal(guestTyping.status, 200);
+  assert.equal(guestTyping.body.typing.customer, true);
 
   const admin = newAgent(stack.app);
   await loginAdmin(admin, stack.services);
@@ -665,7 +705,15 @@ test('support chat: guest creates chat, admin replies, guest reads and chat clos
   assert.equal(adminChat.status, 200);
   assert.match(adminChat.text, /Уточняю/);
 
+  const receipts = await guest.get(`/api/support/chats/${chatId}/messages`);
+  assert.ok(receipts.body.readIds.includes(customerMessageId), 'admin opening chat must mark customer message as read');
+
   const adminCsrf = await csrfFor(admin, `/admin/support/${chatId}`);
+  const adminTyping = await admin.post(`/api/support/chats/${chatId}/typing`).set('X-CSRF-Token', adminCsrf).send({});
+  assert.equal(adminTyping.status, 200);
+  assert.equal(adminTyping.body.typing.operator, true);
+  const typingPoll = await guest.get(`/api/support/chats/${chatId}/messages?after=0`);
+  assert.equal(typingPoll.body.typing.operator, true);
   const reply = await admin.post(`/admin/support/${chatId}/reply`).type('form').send({ _csrf: adminCsrf, body: 'Проверяем ваш заказ, код выдадим в течение 5 минут.' });
   assert.equal(reply.status, 302);
 

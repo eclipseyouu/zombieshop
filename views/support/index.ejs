@@ -6,7 +6,7 @@
   <div class="breadcrumb"><a href="/">Главная</a> / <span>Поддержка</span></div>
   <div class="sectionhead">
     <h2><i data-lucide="message-circle" class="icon"></i> Поддержка</h2>
-    <span class="muted small">Отвечаем в рабочих демо-часах, обычно быстрее</span>
+    <span class="muted small">Отвечаем в рабочее время, обычно в течение дня</span>
   </div>
 
   <div class="support-layout">
@@ -76,14 +76,17 @@
           <% activeChat.messages.forEach(function (m) { %>
             <div class="chat-msg chat-<%= m.sender_type %>" data-msg-id="<%= m.id %>">
               <div class="chat-bubble"><%= m.body %></div>
-              <small class="muted"><%= m.sender_type === 'customer' ? 'Вы' : (m.sender_type === 'operator' ? 'Оператор' : 'Автоответ') %> · <%= formatDateTime(m.created_at) %></small>
+              <small class="muted">
+                <%= m.sender_type === 'customer' ? 'Вы' : 'Поддержка' %> · <%= formatDateTime(m.created_at) %>
+                <% if (m.sender_type === 'customer') { %><span class="chat-ticks <%= m.is_read ? 'read' : '' %>" aria-label="<%= m.is_read ? 'Прочитано' : 'Отправлено' %>"><%= m.is_read ? '✓✓' : '✓' %></span><% } %>
+              </small>
             </div>
           <% }); %>
         </div>
         <% if (activeChat.chat.status === 'closed') { %>
           <div class="inline-note"><p>Диалог закрыт. Создайте новое обращение в левой колонке, если вопрос остался.</p></div>
         <% } else { %>
-          <form class="chat-form-row" method="post" action="/support/chats/<%= activeChat.chat.id %>/messages">
+          <form class="chat-form-row" data-support-page-form method="post" action="/support/chats/<%= activeChat.chat.id %>/messages">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <input class="field" type="text" name="body" maxlength="1000" placeholder="Напишите сообщение..." autocomplete="off" required>
             <button class="btn primary" type="submit"><i data-lucide="send" class="icon"></i> Отправить</button>
@@ -91,7 +94,7 @@
         <% } %>
       <% } else { %>
         <div class="empty support-empty">
-          <img src="/images/mascot/zombie.webp" alt="">
+          <img src="/images/mascot/zombie.webp?v=3" alt="">
           <h3>Чем помочь?</h3>
           <p>Выберите обращение слева или создайте новое. Готовые ответы на частые вопросы появляются сразу после отправки.</p>
           <div class="quick-grid">

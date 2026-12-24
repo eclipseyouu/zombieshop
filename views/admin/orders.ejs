@@ -33,7 +33,7 @@
               <tbody>
                 <% orders.forEach(function (o) { %>
                   <tr>
-                    <td><a class="textlink" href="/admin/orders/<%= o.id %>"><b><%= o.order_number %></b></a></td>
+                    <td><a class="textlink" href="/admin/orders/<%= o.id %>"><b><%= o.order_number %></b></a><% if (o.is_test) { %> <span class="status-badge test-badge">ТЕСТ</span><% } %></td>
                     <td><%= o.email %><div class="muted small"><%= o.customer_name || o.user_name || 'Гость' %></div></td>
                     <td><span class="status-badge status-<%= o.status %>"><%= statusLabels.order[o.status] || o.status %></span></td>
                     <td><%= o.delivered_units %> / <%= o.units_count %></td>

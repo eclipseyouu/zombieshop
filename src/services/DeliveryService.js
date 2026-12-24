@@ -21,11 +21,17 @@ export class DeliveryService {
 
   // Must be called inside a DB transaction. Returns { delivered, shortage }.
   fulfillOrder(orderId) {
+    const order = this.db.prepare('SELECT id, is_test FROM orders WHERE id = ?').get(orderId);
+    const isTest = Boolean(order?.is_test);
     const items = this.db.prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id').all(orderId);
     const now = nowIso();
     const activeReservations = this.inventory.getActiveReservations(orderId);
     const reservedVariantIds = new Set(activeReservations.map((r) => r.variant_id));
-    this.inventory.consumeReservations(orderId);
+    if (isTest) {
+      this.inventory.releaseOrderReservations(orderId);
+    } else {
+      this.inventory.consumeReservations(orderId);
+    }
 
     const countExistingForItem = this.db.prepare('SELECT COUNT(*) AS count FROM deliveries WHERE order_item_id = ?');
     const insertDelivery = this.db.prepare(`
@@ -42,7 +48,7 @@ export class DeliveryService {
       const remaining = item.quantity - already;
       if (remaining <= 0) continue;
       const reserved = reservedVariantIds.has(item.variant_id);
-      if (!reserved && this.deliveryMode === 'inventory') {
+      if (!reserved && this.deliveryMode === 'inventory' && !isTest) {
         const availableKeys = this.inventory.countAvailableKeys(item.variant_id);
         if (availableKeys < remaining) { shortage = true; continue; }
       }
@@ -51,9 +57,9 @@ export class DeliveryService {
 
     for (const entry of plan) {
       const { item, already, remaining, reserved } = entry;
-      if (!reserved) this.inventory.consumeWithoutReservation(item.variant_id, remaining);
+      if (!reserved && !isTest) this.inventory.consumeWithoutReservation(item.variant_id, remaining);
 
-      if (this.deliveryMode === 'inventory') {
+      if (this.deliveryMode === 'inventory' && !isTest) {
         const keys = this.inventory.takeInventoryKeysForFulfillment(orderId, item.variant_id, remaining);
         if (!keys || keys.length < remaining) { shortage = true; continue; }
         keys.forEach((key, index) => {

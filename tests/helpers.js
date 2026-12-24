@@ -56,7 +56,7 @@ export async function createTestStack({ gateway = true, env = {} } = {}) {
     ORDER_RESERVATION_MINUTES: '15',
     WEBHOOK_TOLERANCE_SECONDS: '300',
     INDEXING_ENABLED: 'true',
-    DOCS_PUBLIC: 'true',
+    DOCS_PUBLIC: 'false',
     SUPPORT_ENABLED: 'true',
     ...env
   });

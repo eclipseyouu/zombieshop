@@ -231,96 +231,46 @@ code {
   font-weight: 600;
 }
 
-.gw-field-label {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--gw-muted);
-  margin-bottom: 10px;
-}
+.gw-form { display: grid; gap: 18px; }
 
-.gw-scenarios {
+.gw-card-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 20px;
+  gap: 14px;
 }
 
-.gw-scenario {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 12px 14px;
-  border-radius: 16px;
-  border: 1px solid var(--gw-line);
-  background: rgba(11, 7, 20, 0.5);
-  cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+.gw-field {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #d6cff0;
+  min-width: 0;
 }
 
-.gw-scenario:hover { border-color: var(--gw-line-strong); transform: translateY(-1px); }
+.gw-field--wide { grid-column: 1 / -1; }
 
-.gw-scenario input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.gw-scenario-dot {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 18px;
-  margin-top: 2px;
-  border-radius: 50%;
-  border: 2px solid var(--gw-line-strong);
-  position: relative;
-  transition: border-color 0.15s ease;
-}
-
-.gw-scenario.is-active {
-  border-color: rgba(167, 139, 250, 0.7);
-  background: rgba(124, 92, 255, 0.14);
-  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.25);
-}
-
-.gw-scenario.is-active .gw-scenario-dot { border-color: var(--gw-purple); }
-.gw-scenario.is-active .gw-scenario-dot::after {
-  content: '';
-  position: absolute;
-  inset: 3px;
-  border-radius: 50%;
-  background: var(--gw-purple);
-}
-
-.gw-scenario:focus-within { outline: 2px solid var(--gw-purple); outline-offset: 2px; }
-
-.gw-scenario-text { display: flex; flex-direction: column; gap: 3px; }
-.gw-scenario-text strong { font-size: 13.5px; font-weight: 700; }
-.gw-scenario-text small { font-size: 12px; color: var(--gw-muted); line-height: 1.4; }
-
-.gw-card-fake {
-  border-radius: 20px;
-  padding: 20px;
-  margin-bottom: 20px;
-  background:
-    radial-gradient(340px 160px at 100% 0%, rgba(244, 114, 182, 0.35), transparent 70%),
-    linear-gradient(135deg, #241a4a, #130d28 70%);
+.gw-field input {
+  width: 100%;
+  height: 52px;
+  border-radius: 14px;
   border: 1px solid var(--gw-line-strong);
-  box-shadow: 0 14px 34px rgba(5, 2, 15, 0.45);
-  position: relative;
-  overflow: hidden;
+  background: rgba(11, 7, 20, 0.65);
+  color: var(--gw-text);
+  padding: 0 15px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.gw-card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
-.gw-card-chip {
-  width: 38px; height: 28px; border-radius: 7px;
-  background: linear-gradient(135deg, #ffe08a, #c99b3b);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2);
-}
-.gw-card-brand { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.16em; color: var(--gw-purple); }
-.gw-card-num { font-family: 'JetBrains Mono', monospace; font-size: clamp(16px, 2.4vw, 21px); letter-spacing: 0.08em; margin-bottom: 16px; }
-.gw-card-row { display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: var(--gw-muted); }
+.gw-field input::placeholder { color: #746a96; }
+.gw-field input:focus { border-color: var(--gw-purple); box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.18); }
+.gw-field input.is-invalid { border-color: rgba(255, 123, 138, 0.7); box-shadow: 0 0 0 3px rgba(255, 123, 138, 0.12); }
+.gw-field-error { font-size: 12px; color: #ffb3bd; font-weight: 600; line-height: 1.35; }
+
+#gw-card-cvc { letter-spacing: 0.14em; }
 
 .gw-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
 
@@ -563,7 +513,7 @@ code {
   .gw-main--wide { width: calc(100% - 28px); }
   .gw-pay-card { padding: 22px 18px; border-radius: 22px; }
   .gw-pay-head { flex-direction: column; gap: 12px; }
-  .gw-scenarios { grid-template-columns: 1fr; }
+  .gw-card-fields { grid-template-columns: 1fr; }
   .gw-actions { flex-direction: column; }
   .gw-btn--primary { flex: 1 1 auto; width: 100%; }
   .gw-panel { padding: 18px 16px; }

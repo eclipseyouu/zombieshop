@@ -21,7 +21,7 @@ function safeOrderRedirect(publicId) {
 
 export function createOrdersRouter({ services, config }) {
   const router = express.Router();
-  const { cartService, orderService, paymentService, refundService, favorites } = services;
+  const { cartService, orderService, paymentService, refundService, favorites, reviews } = services;
 
   router.get('/checkout', (req, res) => {
     const cart = cartService.getCart(req);
@@ -56,7 +56,8 @@ export function createOrdersRouter({ services, config }) {
     const { order, reused } = orderService.createOrder(req, {
       email: body.email,
       customerName: body.customerName,
-      idempotencyKey
+      idempotencyKey,
+      testPayment: body.testPayment === true
     });
     res.status(reused ? 200 : 201).json({
       success: true,
@@ -66,6 +67,7 @@ export function createOrdersRouter({ services, config }) {
         order_number: order.order_number,
         status: order.status,
         total: order.total,
+        is_test: Boolean(order.is_test),
         email: order.email
       },
       redirect_url: safeOrderRedirect(order.public_id)
@@ -166,14 +168,30 @@ export function createOrdersRouter({ services, config }) {
     try {
       const view = orderService.getViewByPublicId(req.params.publicId, req);
       const paymentReturn = req.query.payment === 'return';
+      const isOwner = Boolean(req.user && view.order.user_id === req.user.id);
+      const isPaid = ['paid', 'fulfilled'].includes(view.order.status);
+      const reviewItems = [];
+      if (isOwner && isPaid) {
+        const seenProducts = new Set();
+        for (const item of view.items) {
+          if (seenProducts.has(item.product_id)) continue;
+          seenProducts.add(item.product_id);
+          const eligibility = reviews.canReview(req.user.id, item.product_id);
+          if (eligibility.canReview || eligibility.reason === 'ALREADY_REVIEWED') {
+            reviewItems.push({ item, eligibility });
+          }
+        }
+      }
       res.render('order', {
         title: `Заказ ${view.order.order_number} — ZombieShop`,
         metaDescription: 'Статус заказа и цифровые коды ZombieShop.',
         view,
         paymentReturn,
         refundReasons: REFUND_REASONS,
-        isOwner: Boolean(req.user && view.order.user_id === req.user.id),
+        isOwner,
         isAdmin: req.user?.role === 'admin',
+        reviewItems,
+        reviewLoginRequired: isPaid && !req.user,
         favIds: favorites.listIds(req),
         pageClass: 'page-order'
       });

@@ -5,7 +5,7 @@ import { migrate } from './migrate.js';
 import { normalizeSearch } from '../utils/validation.js';
 
 export const CATEGORIES = [
-  { slug: 'ai', name: 'ИИ-подписки', icon: 'brain-circuit', color: '#b5f643', description: 'Нейросети и ИИ-помощники для учёбы, работы и творчества.' },
+  { slug: 'ai', name: 'ИИ-подписки', icon: 'brain-circuit', color: '#b5f643', description: 'Нейросети и ИИ-помощники для работы, творчества и повседневных задач.' },
   { slug: 'music', name: 'Музыка и видео', icon: 'headphones', color: '#c29aff', description: 'Музыка, видео и развлекательные подписки.' },
   { slug: 'games', name: 'Игры и Steam', icon: 'gamepad-2', color: '#73b9ff', description: 'Игровые подписки, внутриигровые бонусы и подарочные карты.' },
   { slug: 'work', name: 'Творчество', icon: 'pen-tool', color: '#ffac72', description: 'Инструменты для дизайна, монтажа, текста и совместной работы.' },
@@ -19,11 +19,9 @@ const MONTHS = [
   { months: 12, title: '12 месяцев', coef: 0.85 }
 ];
 
-const DEMO_NOTE = 'В учебном режиме вы получите демонстрационный код ZombieShop: он показывает механику выдачи, но не активирует сторонний сервис.';
-
 function product(def) {
   return {
-    activation: `1. После подтверждения оплаты откройте страницу заказа. 2. Скопируйте код вида ZMB-XXXX-XXXX-XXXX. 3. Сохраните его в личном кабинете. ${DEMO_NOTE}`,
+    activation: '1. После подтверждения оплаты откройте страницу заказа. 2. Скопируйте код вида ZMB-XXXX-XXXX-XXXX. 3. Сохраните его в личном кабинете.',
     included: 'Один уникальный цифровой код на каждый экземпляр товара, инструкция по получению и сохранение заказа в истории покупок.',
     ...def
   };
@@ -34,21 +32,21 @@ export const PRODUCTS = [
     slug: 'chatgpt-plus', category: 'ai', name: 'ChatGPT Plus', brandKey: 'openai', brandMark: 'GPT',
     color1: '#075b4d', color2: '#13a17f', basePrice: 2190, isHit: 1,
     short: 'ИИ-помощник для учёбы, работы, анализа информации и творческих задач.',
-    description: 'ChatGPT Plus — расширенный тариф популярного ИИ-ассистента. Помогает разбирать учебные материалы, готовить черновики текстов, объяснять код и структурировать идеи. В каталоге ZombieShop представлены варианты на 1, 3, 6 и 12 месяцев.',
+    description: 'ChatGPT Plus — расширенный тариф популярного ИИ-ассистента. Помогает разбирать материалы, готовить черновики текстов, объяснять код и структурировать идеи. В каталоге ZombieShop представлены варианты на 1, 3, 6 и 12 месяцев.',
     keywords: 'чат gpt openai нейросеть искусственный интеллект подписка'
   }),
   product({
-    slug: 'claude-pro', category: 'ai', name: 'Claude Pro', brandKey: 'anthropic', brandMark: '✳',
+    slug: 'claude-pro', category: 'ai', name: 'Claude Pro', brandKey: 'claude', brandMark: '✳',
     color1: '#843c25', color2: '#df835c', basePrice: 2190, isHit: 1,
     short: 'ИИ-сервис для работы с текстами, документами и программным кодом.',
     description: 'Claude Pro — тариф ИИ-помощника от Anthropic для вдумчивой работы с длинными текстами, документами и кодом. Подходит для конспектов, редактуры, анализа требований и объяснения сложных тем простыми словами.',
     keywords: 'клод anthropic нейросеть тексты код'
   }),
   product({
-    slug: 'claude-max-5x', category: 'ai', name: 'Claude Max 5x', brandKey: 'anthropic', brandMark: '✳',
+    slug: 'claude-max-5x', category: 'ai', name: 'Claude Max 5x', brandKey: 'claude', brandMark: '✳',
     color1: '#48241c', color2: '#b96b45', basePrice: 11900,
     short: 'Расширенный тариф Claude для интенсивной работы с ИИ.',
-    description: 'Claude Max 5x — расширенный тариф для тех, кто много работает с ИИ: большие объёмы переписки, сложные задачи и длинные документы. В учебном каталоге доступны сроки от 1 до 12 месяцев.',
+    description: 'Claude Max 5x — расширенный тариф для тех, кто много работает с ИИ: большие объёмы переписки, сложные задачи и длинные документы. В каталоге доступны сроки от 1 до 12 месяцев.',
     keywords: 'клод максимум anthropic нейросеть'
   }),
   product({
@@ -59,24 +57,17 @@ export const PRODUCTS = [
     keywords: 'джемини google гугл нейросеть'
   }),
   product({
-    slug: 'midjourney-standard', category: 'ai', name: 'Midjourney Standard', brandKey: '', brandMark: 'MJ',
-    color1: '#31404b', color2: '#91a7b5', basePrice: 2890, isNew: 1,
-    short: 'Создание визуальных концепций и иллюстраций с помощью ИИ.',
-    description: 'Midjourney Standard — тариф генеративного сервиса для создания иллюстраций, концепт-артов и визуальных идей по текстовому описанию. Подходит для дизайнеров, авторов проектов и всех, кто экспериментирует с визуалом.',
-    keywords: 'миджорни изображения арт генерация картинки'
-  }),
-  product({
     slug: 'perplexity-pro', category: 'ai', name: 'Perplexity Pro', brandKey: 'perplexity', brandMark: 'P',
     color1: '#123d42', color2: '#2d9596', basePrice: 1490,
     short: 'Инструмент для поиска информации и исследования источников.',
-    description: 'Perplexity Pro — ИИ-поисковик, который отвечает на вопросы и приводит ссылки на источники. Удобен для учебных рефератов, обзоров и быстрой проверки фактов.',
+    description: 'Perplexity Pro — ИИ-поисковик, который отвечает на вопросы и приводит ссылки на источники. Удобен для обзоров, исследований и быстрой проверки фактов.',
     keywords: 'перплексити поиск источники исследования'
   }),
   product({
     slug: 'cursor-pro', category: 'ai', name: 'Cursor Pro', brandKey: 'cursor', brandMark: '◩',
     color1: '#15191e', color2: '#59616c', basePrice: 1890, isNew: 1,
     short: 'Редактор программного кода с интегрированными ИИ-инструментами.',
-    description: 'Cursor Pro — редактор кода, построенный вокруг ИИ-подсказок: объяснение фрагментов, рефакторинг и генерация кода по описанию. Помогает быстрее разбираться в учебных проектах.',
+    description: 'Cursor Pro — редактор кода, построенный вокруг ИИ-подсказок: объяснение фрагментов, рефакторинг и генерация кода по описанию. Помогает быстрее разбираться в проектах и писать более чистый код.',
     keywords: 'курсор редактор код разработка ide'
   }),
   product({
@@ -90,14 +81,14 @@ export const PRODUCTS = [
     slug: 'spotify-premium', category: 'music', name: 'Spotify Premium', brandKey: 'spotify', brandMark: 'SP',
     color1: '#064c28', color2: '#18b758', basePrice: 349, isHit: 1,
     short: 'Любимая музыка и плейлисты без рекламных пауз.',
-    description: 'Spotify Premium — музыкальная подписка с прослушиванием треков и подкастов без рекламы. В учебном магазине доступны тарифы на 1, 3, 6 и 12 месяцев.',
+    description: 'Spotify Premium — музыкальная подписка с прослушиванием треков и подкастов без рекламы. В каталоге доступны тарифы на 1, 3, 6 и 12 месяцев.',
     keywords: 'спотифай музыка подписка аудио'
   }),
   product({
     slug: 'youtube-premium', category: 'music', name: 'YouTube Premium', brandKey: 'youtube', brandMark: '▶',
     color1: '#770f1c', color2: '#f2363c', basePrice: 399, isHit: 1,
     short: 'Смотри любимые видео и слушай музыку в удобном формате.',
-    description: 'YouTube Premium — подписка, которая убирает рекламу в видео и открывает фоновое воспроизведение и доступ к YouTube Music. Удобно для учёбы и длинных плейлистов.',
+    description: 'YouTube Premium — подписка, которая убирает рекламу в видео и открывает фоновое воспроизведение и доступ к YouTube Music. Удобно для долгих плейлистов и фонового прослушивания.',
     keywords: 'ютуб видео музыка подписка премиум'
   }),
   product({
@@ -118,7 +109,7 @@ export const PRODUCTS = [
     slug: 'steam-gift-card', category: 'games', name: 'Steam Gift Card', brandKey: 'steam', brandMark: 'ST',
     color1: '#10233f', color2: '#236aab', basePrice: 590, isHit: 1, kind: 'steam',
     short: 'Подарочный сертификат для пополнения игрового баланса Steam.',
-    description: 'Steam Gift Card — подарочная карта номиналом 500, 1 000 или 2 000 ₽ для пополнения кошелька Steam. В учебном режиме выдаётся демонстрационный код ZombieShop, а не действительный платёжный код Steam.',
+    description: 'Steam Gift Card — подарочная карта номиналом 500, 1 000 или 2 000 ₽ для пополнения кошелька Steam.',
     keywords: 'стим steam подарочная карта игры пополнение баланса'
   }),
   product({
@@ -132,21 +123,21 @@ export const PRODUCTS = [
     slug: 'canva-pro', category: 'work', name: 'Canva Pro', brandKey: 'canva', brandMark: 'Ca',
     color1: '#097ea0', color2: '#a249db', basePrice: 399, isHit: 1,
     short: 'Инструменты дизайна для презентаций, публикаций и фирменного стиля.',
-    description: 'Canva Pro — расширенный тариф редактора графики: шаблоны, фирменные цвета, работа с изображениями и презентациями. Полезен студентам для оформления проектов и защит.',
+    description: 'Canva Pro — расширенный тариф редактора графики: шаблоны, фирменные цвета, работа с изображениями и презентациями. Полезен для оформления презентаций, соцсетей и проектов.',
     keywords: 'канва canva дизайн презентации шаблоны'
   }),
   product({
-    slug: 'capcut-pro', category: 'work', name: 'CapCut Pro', brandKey: '', brandMark: 'CC',
+    slug: 'capcut-pro', category: 'work', name: 'CapCut Pro', brandKey: 'capcut', brandMark: 'CC',
     color1: '#18191c', color2: '#555b61', basePrice: 499,
     short: 'Профессиональные функции видеомонтажа и создания контента.',
-    description: 'CapCut Pro — расширенный тариф видеоредактора с дополнительными эффектами, шаблонами и инструментами для монтажа коротких роликов и учебных видео.',
+    description: 'CapCut Pro — расширенный тариф видеоредактора с дополнительными эффектами, шаблонами и инструментами для монтажа коротких роликов и видео для соцсетей.',
     keywords: 'капкат capcut видео монтаж редактор'
   }),
   product({
     slug: 'notion-plus', category: 'work', name: 'Notion Plus', brandKey: 'notion', brandMark: 'N',
     color1: '#232323', color2: '#69716c', basePrice: 690,
     short: 'Организация рабочих пространств, документов и проектов.',
-    description: 'Notion Plus — тариф универсального рабочего пространства для заметок, планов, баз знаний и совместной работы над учебными проектами.',
+    description: 'Notion Plus — тариф универсального рабочего пространства для заметок, планов, баз знаний и совместной работы над проектами.',
     keywords: 'ноушен notion заметки проекты документы'
   }),
   product({
@@ -167,7 +158,7 @@ export const PRODUCTS = [
     slug: 'zombieshop-gift-card', category: 'other', name: 'Сертификат ZombieShop', brandKey: '', brandMark: 'ZS',
     color1: '#274317', color2: '#659b23', basePrice: 500, isNew: 1, kind: 'certificate',
     short: 'Подари возможность выбрать любую цифровую подписку в ZombieShop.',
-    description: 'Подарочный сертификат ZombieShop номиналом 500, 1 000 или 2 000 ₽. Отличный способ порадовать друга цифровой подпиской или игровым товаром из каталога магазина. В учебном режиме сертификат оформляется как демонстрационный заказ.',
+    description: 'Подарочный сертификат ZombieShop номиналом 500, 1 000 или 2 000 ₽. Отличный способ порадовать друга цифровой подпиской или игровым товаром из каталога магазина.',
     keywords: 'сертификат подарочный карта zombieshop'
   })
 ];

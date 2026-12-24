@@ -48,6 +48,8 @@ npm start
 | `SESSION_TTL_HOURS` | `168` | Срок сессии |
 | `PAYMENT_PROVIDER` | `zombiepay` | `zombiepay` или `yookassa` |
 | `PAYMENT_TIMEOUT_MS` | `8000` | Таймаут провайдера |
+| `TEST_PAYMENT_ENABLED` | `true` | Показывать кнопку «ТЕСТ ОПЛАТА» и принимать тестовые заказы |
+| `TEST_PAYMENT_AMOUNT` | `1` | Сумма тестового заказа в копейках (не меньше 1) |
 | `ZOMBIEPAY_PORT` | `4000` | Порт шлюза |
 | `ZOMBIEPAY_URL` | `http://localhost:4000` | API шлюза |
 | `ZOMBIEPAY_DATABASE_PATH` | `./data/zombiepay.db` | База шлюза |
@@ -63,14 +65,18 @@ npm start
 | `INDEXING_ENABLED` | `false` | Индексация поисковиками |
 | `DOCS_PUBLIC` | `true` | Доступность `/docs` |
 | `SUPPORT_ENABLED` | `true` | Доступность поддержки |
-| `YOOKASSA_SHOP_ID` / `YOOKASSA_SECRET_KEY` | — | Альтернативный провайдер |
+| `YOOKASSA_SHOP_ID` / `YOOKASSA_SECRET_KEY` | — | Ключи API ЮKassa (при `PAYMENT_PROVIDER=yookassa`) |
+| `YOOKASSA_API_URL` | `https://api.yookassa.ru/v3` | Базовый URL API ЮKassa |
+| `YOOKASSA_RETURN_URL` | `${APP_URL}/payment/return` | Публичный HTTPS-адрес возврата после оплаты |
 
 ## 5. База данных
 
 - SQLite в WAL-режиме, `foreign_keys=ON`, `busy_timeout=5000`.
 - Миграции — `src/database/migrations/*.sql`, применяются автоматически при старте.
 - Сиды идемпотентны: повторный запуск не создаёт дублей.
-- Для сброса демо-данных остановите приложение и удалите `data/zombieshop.db` (и `-wal`/`-shm`), затем запустите снова.
+- Для сброса локальных тестовых данных остановите приложение и удалите `data/zombieshop.db` (и `-wal`/`-shm`), затем запустите снова.
+- Миграции `004_order_test_flag.sql` и `005_customer_copy_cleanup.sql` применяются автоматически при следующем старте; для уже работающего процесса нужен перезапуск.
+- После перезапуска проверьте `/checkout` и тестовый заказ, затем `/admin/webhooks` (для ЮKassa должна отображаться отметка `API`).
 
 ## 6. Резервное копирование
 

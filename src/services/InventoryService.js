@@ -22,7 +22,7 @@ export class InventoryService {
     return this.db.prepare("SELECT COUNT(*) AS count FROM inventory_keys WHERE variant_id = ? AND status = 'available'").get(variantId).count;
   }
 
-  reserveForOrder(orderId, items, expiresAt) {
+  reserveForOrder(orderId, items, expiresAt, { skipInventoryKeys = false } = {}) {
     const now = nowIso();
     const insertReservation = this.db.prepare(`
       INSERT INTO inventory_reservations (order_id, variant_id, quantity, status, expires_at, created_at, updated_at)
@@ -39,7 +39,7 @@ export class InventoryService {
       if (available < item.quantity) {
         throw new AppError('INSUFFICIENT_STOCK', `Недостаточно товара «${variant.product_name}» (${variant.title}) в наличии`, 409);
       }
-      if (this.deliveryMode === 'inventory' && this.countAvailableKeys(variant.id) < item.quantity) {
+      if (!skipInventoryKeys && this.deliveryMode === 'inventory' && this.countAvailableKeys(variant.id) < item.quantity) {
         throw new AppError('INSUFFICIENT_STOCK', `Недостаточно цифровых ключей для «${variant.product_name}» (${variant.title})`, 409);
       }
       const existing = this.db.prepare(
@@ -60,7 +60,7 @@ export class InventoryService {
         reservationId = Number(info.lastInsertRowid);
       }
       reservationIds.push(reservationId);
-      if (this.deliveryMode === 'inventory') {
+      if (!skipInventoryKeys && this.deliveryMode === 'inventory') {
         this.reserveKeysForReservation(reservationId, variant.id, item.quantity, orderId);
       }
     }

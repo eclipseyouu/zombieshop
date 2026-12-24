@@ -94,14 +94,45 @@ export function createSupportRouter({ services, config }) {
     }
   });
 
+  router.get('/api/support/chats', asyncSafe((req, res) => {
+    const chats = supportService.listForActor(req);
+    res.json({ success: true, chats });
+  }));
+
+  router.post('/api/support/chats', asyncSafe((req, res) => {
+    const view = supportService.createChat(req, {
+      message: req.body?.message,
+      subject: req.body?.subject || 'Чат с сайта',
+      quickKey: req.body?.quickKey || '',
+      orderPublicId: req.body?.orderPublicId || ''
+    });
+    res.status(201).json({
+      success: true,
+      chat: { id: view.chat.id, status: view.chat.status, subject: view.chat.subject },
+      messages: view.messages,
+      typing: view.typing
+    });
+  }));
+
   router.get('/api/support/chats/:id/messages', asyncSafe((req, res) => {
     const view = supportService.getChatView(Number(req.params.id), req, Number(req.query.after) || 0);
-    res.json({ success: true, chat: { id: view.chat.id, status: view.chat.status, subject: view.chat.subject }, messages: view.messages });
+    res.json({
+      success: true,
+      chat: { id: view.chat.id, status: view.chat.status, subject: view.chat.subject },
+      messages: view.messages,
+      typing: view.typing,
+      readIds: view.readIds
+    });
   }));
 
   router.post('/api/support/chats/:id/messages', asyncSafe((req, res) => {
     const added = supportService.addCustomerMessage(Number(req.params.id), req, { body: req.body?.body, quickKey: req.body?.quickKey || '' });
     res.status(201).json({ success: true, messages: added });
+  }));
+
+  router.post('/api/support/chats/:id/typing', asyncSafe((req, res) => {
+    const result = supportService.markTyping(Number(req.params.id), req);
+    res.json({ success: true, typing: result.typing, role: result.role });
   }));
 
   return router;

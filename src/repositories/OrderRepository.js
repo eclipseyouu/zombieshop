@@ -26,14 +26,14 @@ export class OrderRepository {
     const now = nowIso();
     const info = this.db.prepare(`
       INSERT INTO orders (public_id, order_number, user_id, session_id, email, customer_name, status,
-        subtotal, discount, total, currency, promo_code, payment_provider, payment_method, idempotency_key,
+        subtotal, discount, total, currency, promo_code, payment_provider, payment_method, is_test, idempotency_key,
         reserve_expires_at, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'RUB', ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'RUB', ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       data.publicId, data.orderNumber, data.userId ?? null, data.sessionId ?? null, data.email, data.customerName,
       data.status || 'created', data.subtotal, data.discount, data.total, data.promoCode ?? null,
-      data.paymentProvider || 'zombiepay', data.paymentMethod ?? null, data.idempotencyKey ?? null,
-      data.reserveExpiresAt ?? null, now, now
+      data.paymentProvider || 'zombiepay', data.paymentMethod ?? null, data.isTest ? 1 : 0,
+      data.idempotencyKey ?? null, data.reserveExpiresAt ?? null, now, now
     );
     return this.findById(Number(info.lastInsertRowid));
   }
@@ -163,15 +163,15 @@ export class OrderRepository {
         COALESCE(SUM(CASE WHEN status IN ('paid', 'fulfilled', 'refund_pending') THEN total ELSE 0 END), 0) AS revenue,
         COALESCE(SUM(CASE WHEN status IN ('paid', 'fulfilled', 'refund_pending') THEN 1 ELSE 0 END), 0) AS paid_orders,
         COALESCE(SUM(CASE WHEN status IN ('refunded') THEN 1 ELSE 0 END), 0) AS refunded_orders
-      FROM orders
+      FROM orders WHERE is_test = 0
     `).get();
     const today = new Date().toISOString().slice(0, 10);
     const todayStats = this.db.prepare(`
       SELECT COUNT(*) AS orders_count,
         COALESCE(SUM(CASE WHEN status IN ('paid', 'fulfilled', 'refund_pending') THEN total ELSE 0 END), 0) AS revenue
-      FROM orders WHERE substr(created_at, 1, 10) = ?
+      FROM orders WHERE is_test = 0 AND substr(created_at, 1, 10) = ?
     `).get(today);
-    const byStatus = this.db.prepare('SELECT status, COUNT(*) AS count FROM orders GROUP BY status').all();
+    const byStatus = this.db.prepare('SELECT status, COUNT(*) AS count FROM orders WHERE is_test = 0 GROUP BY status').all();
     return { ...totals, todayOrders: todayStats.orders_count, todayRevenue: todayStats.revenue, byStatus };
   }
 
@@ -179,7 +179,7 @@ export class OrderRepository {
     const since = new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10);
     return this.db.prepare(`
       SELECT substr(paid_at, 1, 10) AS day, COUNT(*) AS orders_count, COALESCE(SUM(total), 0) AS revenue
-      FROM orders WHERE paid_at IS NOT NULL AND substr(paid_at, 1, 10) >= ? AND status IN ('paid', 'fulfilled', 'refund_pending', 'refunded')
+      FROM orders WHERE paid_at IS NOT NULL AND is_test = 0 AND substr(paid_at, 1, 10) >= ? AND status IN ('paid', 'fulfilled', 'refund_pending', 'refunded')
       GROUP BY substr(paid_at, 1, 10) ORDER BY day
     `).all(since);
   }

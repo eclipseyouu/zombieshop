@@ -64,8 +64,11 @@
             <input class="field" type="number" name="quantity" value="1" min="1" max="<%= selectedVariant ? Math.max(1, selectedVariant.available) : 1 %>" data-buy-qty>
           </label>
           <button class="btn primary" type="submit" data-buy-submit <%= product.inStock && selectedVariant && selectedVariant.inStock ? '' : 'disabled' %>>
-            <i data-lucide="shopping-bag" class="icon"></i> В корзину
+            <i data-lucide="shopping-bag" class="icon"></i> Добавить в корзину
           </button>
+          <a class="btn secondary" href="/cart" data-go-cart hidden>
+            <i data-lucide="arrow-right" class="icon"></i> В корзину
+          </a>
         </div>
         <p class="buy-hint"><i data-lucide="zap" class="icon"></i> Цифровой код выдаётся автоматически сразу после подтверждения оплаты.</p>
       </form>
@@ -90,27 +93,11 @@
     </div>
 
     <% if (canReview.canReview) { %>
-      <form class="panel review-form" action="/product/<%= product.slug %>/reviews" method="post">
-        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-        <h3>Оставить отзыв</h3>
-        <div class="form-row">
-          <label class="form-field">
-            <span>Оценка</span>
-            <select class="field" name="rating" required>
-              <option value="5">5 — отлично</option>
-              <option value="4">4 — хорошо</option>
-              <option value="3">3 — нормально</option>
-              <option value="2">2 — так себе</option>
-              <option value="1">1 — плохо</option>
-            </select>
-          </label>
-          <label class="form-field grow">
-            <span>Текст отзыва</span>
-            <textarea class="field" name="text" rows="3" minlength="10" maxlength="2000" required placeholder="Расскажите о покупке (минимум 10 символов)"></textarea>
-          </label>
-        </div>
-        <button class="btn primary" type="submit"><i data-lucide="send" class="icon"></i> Опубликовать</button>
-      </form>
+      <%- include('partials/review-form', {
+        reviewSlug: product.slug,
+        reviewUid: 'product-' + product.id,
+        heading: 'Оставить отзыв'
+      }) %>
     <% } else if (canReview.reason === 'AUTH_REQUIRED') { %>
       <div class="panel inline-note">
         <p>Оставить отзыв могут покупатели после оплаты. <a class="textlink" href="/login?next=<%= encodeURIComponent('/product/' + product.slug + '#reviews') %>">Войти</a></p>
@@ -129,7 +116,7 @@
               <b><%= r.user_name %></b>
               <span class="stars" aria-label="Оценка <%= r.rating %> из 5"><%= '★'.repeat(r.rating) %><span class="muted"><%= '★'.repeat(5 - r.rating) %></span></span>
             </div>
-            <p><%= r.text %></p>
+            <% if (r.text) { %><p><%= r.text %></p><% } %>
             <small class="muted"><%= formatDate(r.created_at) %></small>
           </article>
         <% }); %>

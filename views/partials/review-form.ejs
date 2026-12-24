@@ -1,0 +1,25 @@
+<form class="<%= typeof formClass !== 'undefined' && formClass ? formClass : 'panel review-form' %>" action="/product/<%= reviewSlug %>/reviews" method="post">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <% if (typeof returnTo !== 'undefined' && returnTo) { %>
+    <input type="hidden" name="returnTo" value="<%= returnTo %>">
+  <% } %>
+  <% if (typeof heading !== 'undefined' && heading) { %>
+    <h3><i data-lucide="star" class="icon"></i> <%= heading %></h3>
+  <% } %>
+  <div class="form-row">
+    <div class="form-field">
+      <span>Оценка *</span>
+      <div class="star-rating" role="radiogroup" aria-label="Оценка">
+        <% [5, 4, 3, 2, 1].forEach(function (n) { %>
+          <input type="radio" id="rating-<%= reviewUid %>-<%= n %>" name="rating" value="<%= n %>" required>
+          <label for="rating-<%= reviewUid %>-<%= n %>" title="<%= n %> из 5" aria-label="<%= n %> из 5">★</label>
+        <% }); %>
+      </div>
+    </div>
+    <label class="form-field grow">
+      <span>Комментарий (необязательно)</span>
+      <textarea class="field" name="text" rows="2" maxlength="2000" placeholder="Поделитесь впечатлениями — можно оставить только звёзды"></textarea>
+    </label>
+  </div>
+  <button class="btn primary" type="submit"><i data-lucide="send" class="icon"></i> <%= typeof buttonLabel !== 'undefined' && buttonLabel ? buttonLabel : 'Опубликовать' %></button>
+</form>

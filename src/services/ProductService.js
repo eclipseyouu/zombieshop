@@ -11,7 +11,7 @@ export const SORT_OPTIONS = [
 ];
 
 const LOGO_KEYS = new Set([
-  'anthropic', 'canva', 'cursor', 'discord', 'figma', 'githubcopilot', 'googlegemini', 'notion',
+  'anthropic', 'canva', 'capcut', 'claude', 'cursor', 'discord', 'figma', 'githubcopilot', 'googlegemini', 'notion',
   'openai', 'perplexity', 'spotify', 'steam', 'telegram', 'vk', 'xbox', 'youtube'
 ]);
 

@@ -87,6 +87,13 @@ async function main() {
     return { context, page };
   };
 
+  const fillCard = async (page, number) => {
+    await page.fill('#gw-card-number', number);
+    await page.fill('#gw-card-expiry', '12/30');
+    await page.fill('#gw-card-cvc', '123');
+    await page.fill('#gw-card-holder', 'IVAN IVANOV');
+  };
+
   const waitImages = async (page) => {
     await page.evaluate(async () => {
       window.scrollTo(0, document.body.scrollHeight);
@@ -137,10 +144,10 @@ async function main() {
 
     // ---------- 2. Catalog: search, filter, sort, pagination ----------
     await page.goto(`${stack.shopBase}/catalog`, { waitUntil: 'networkidle' });
-    assert.match(await page.locator('.sectionhead .muted').innerText(), /Найдено:\s*20/);
+    assert.match(await page.locator('.sectionhead .muted').innerText(), /Найдено:\s*19/);
     assert.ok(await page.locator('.grid .card').count() >= 8);
     await shot(page, 'catalog');
-    pass('Каталог: 20 товаров и карточки');
+    pass('Каталог: 19 товаров и карточки');
 
     await page.fill('#globalSearch', 'ChatGPT');
     await Promise.all([page.waitForNavigation(), page.press('#globalSearch', 'Enter')]);
@@ -224,6 +231,8 @@ async function main() {
     await shot(page, 'product');
     await page.click('[data-buy-submit]');
     await page.waitForFunction((prev) => Number(document.getElementById('cartCount').textContent || 0) > prev, cartCountBefore);
+    await page.waitForSelector('[data-buy-form] [data-go-cart]:not([hidden])');
+    assert.match(await page.locator('[data-buy-form] [data-go-cart]').innerText(), /В корзину/);
     pass('Добавление товара в корзину');
 
     // ---------- 5. Cart: quantity, promo, remove ----------
@@ -245,6 +254,7 @@ async function main() {
     const secondAdd = page.locator('.card', { hasText: 'Claude Pro' }).locator('.addcart[data-add-variant]').first();
     await secondAdd.click();
     await page.waitForFunction((prev) => Number(document.getElementById('cartCount').textContent || 0) > prev, countBeforeSecond);
+    await page.locator('.card', { hasText: 'Claude Pro' }).locator('[data-go-cart]:not([hidden])').waitFor();
     await page.goto(`${stack.shopBase}/cart`, { waitUntil: 'networkidle' });
     const rows = page.locator('.cart-row');
     assert.ok(await rows.count() >= 2, 'Второй товар не добавился в корзину');
@@ -271,11 +281,11 @@ async function main() {
       page.click('[data-checkout-submit]')
     ]);
     await page.waitForSelector('#gw-pay-form');
+    await fillCard(page, '4111 1111 1111 0002');
     await waitImages(page);
     await shot(page, 'zombiepay');
     pass('Переход в ZombiePay');
 
-    await page.check('input[name="scenario"][value="declined"]', { force: true });
     await page.click('#gw-pay-btn');
     await page.waitForURL(/\/order\//, { timeout: 15000 });
     await page.waitForSelector('.status-badge.status-failed', { timeout: 15000 });
@@ -286,7 +296,7 @@ async function main() {
     await page.click('[data-pay-order]');
     await page.waitForURL(`${stack.gwBase}/checkout/**`, { timeout: 15000 });
     await page.waitForSelector('#gw-pay-form');
-    await page.check('input[name="scenario"][value="success"]', { force: true });
+    await fillCard(page, '4242 4242 4242 4242');
     await page.click('#gw-pay-btn');
     await page.waitForURL(/\/order\//, { timeout: 15000 });
     await page.waitForSelector('.key-code', { timeout: 15000 });
@@ -298,6 +308,17 @@ async function main() {
     await waitImages(page);
     await shot(page, 'payment-success');
     pass('Повторная оплата и выдача уникальных ключей');
+
+    const reviewForm = page.locator('.order-reviews form').first();
+    assert.equal(await reviewForm.count(), 1, 'На странице заказа нет формы отзыва');
+    await reviewForm.locator('.star-rating label').first().click();
+    await Promise.all([
+      page.waitForNavigation(),
+      reviewForm.locator('button[type="submit"]').click()
+    ]);
+    assert.match(await page.locator('body').innerText(), /Спасибо! Отзыв опубликован/);
+    assert.match(await page.locator('#reviews').innerText(), /Вы уже оставили отзыв/);
+    pass('Отзыв сразу после покупки только звёздами');
 
     // ---------- 7. Refund request ----------
     await page.selectOption('#refund select[name="reasonCode"]', 'not_activated');
@@ -360,7 +381,7 @@ async function main() {
 
     await adminPage.goto(`${stack.shopBase}/admin/support`, { waitUntil: 'networkidle' });
     await Promise.all([adminPage.waitForURL(/\/admin\/support\/\d+/), adminPage.locator('a.btn', { hasText: 'Открыть' }).first().click()]);
-    await adminPage.fill('form[action$="/reply"] textarea[name="body"]', 'Здравствуйте! Демо-код не активирует сторонний сервис. Возврат уже одобрен.');
+    await adminPage.fill('form[action$="/reply"] textarea[name="body"]', 'Здравствуйте! Возврат уже одобрен, средства поступят в течение 3 рабочих дней.');
     await Promise.all([adminPage.waitForNavigation(), adminPage.click('form[action$="/reply"] button[type="submit"]')]);
     assert.match(await adminPage.locator('.chat-messages').innerText(), /Возврат уже одобрен/);
     pass('Ответ администратора в поддержке');
@@ -379,6 +400,65 @@ async function main() {
     await shot(page, 'order');
     pass('Заказ после возврата');
 
+    // ---------- 11. Corner support widget: typing, auto-reply, live admin, read receipts ----------
+    const widgetGuest = await newContext({ label: 'widget-guest' });
+    const widgetPage = widgetGuest.page;
+    await widgetPage.goto(`${stack.shopBase}/`, { waitUntil: 'networkidle' });
+    await widgetPage.click('[data-support-toggle]');
+    await widgetPage.waitForSelector('[data-support-window]:not([hidden])');
+    await widgetPage.click('[data-support-quick] [data-quick-key="how_to_get"]');
+    await widgetPage.waitForSelector('[data-support-window] [data-typing-indicator]', { timeout: 4000 });
+    assert.match(await widgetPage.locator('[data-support-status]').innerText(), /печатает/);
+    await widgetPage.waitForFunction(() => {
+      const box = document.querySelector('[data-support-messages]');
+      return box && box.innerText.includes('После подтверждения оплаты');
+    }, null, { timeout: 6000 });
+    pass('Виджет поддержки: автоответ с имитацией печати');
+
+    await widgetPage.fill('[data-support-form] input[name="body"]', 'Проверьте мой заказ, пожалуйста');
+    await widgetPage.press('[data-support-form] input[name="body"]', 'Enter');
+    await widgetPage.waitForFunction(() => {
+      const box = document.querySelector('[data-support-messages]');
+      return box && box.innerText.includes('Проверьте мой заказ');
+    });
+    const customerMsg = widgetPage.locator('[data-support-window] .chat-msg.chat-customer').last();
+    assert.equal((await customerMsg.locator('.chat-ticks').innerText()).trim(), '✓');
+    await widgetPage.waitForSelector('[data-support-window] [data-typing-indicator]', { timeout: 4000 });
+    await widgetPage.waitForFunction(() => {
+      const box = document.querySelector('[data-support-messages]');
+      return box && box.innerText.includes('Оператор скоро с вами свяжется');
+    }, null, { timeout: 5000 });
+    pass('Виджет поддержки: автоответ для произвольного вопроса');
+
+    await adminPage.goto(`${stack.shopBase}/admin/support`, { waitUntil: 'networkidle' });
+    const widgetChatRow = adminPage.locator('table.data-table tbody tr', { hasText: 'Как получить товар?' }).first();
+    await Promise.all([
+      adminPage.waitForURL(/\/admin\/support\/\d+/),
+      widgetChatRow.locator('a.btn', { hasText: 'Открыть' }).click()
+    ]);
+    await adminPage.waitForSelector('[data-admin-chat]');
+    await widgetPage.waitForFunction(() => {
+      const messages = document.querySelectorAll('[data-support-window] .chat-msg.chat-customer');
+      const msg = messages[messages.length - 1];
+      const ticks = msg && msg.querySelector('.chat-ticks');
+      return ticks && ticks.classList.contains('read') && ticks.textContent.trim() === '✓✓';
+    }, null, { timeout: 6000 });
+    pass('Виджет поддержки: галочки «прочитано»');
+
+    await adminPage.fill('[data-admin-chat-form] textarea[name="body"]', 'Сейчас всё проверим');
+    await widgetPage.waitForSelector('[data-support-window] [data-typing-indicator]', { timeout: 5000 });
+    assert.match(await widgetPage.locator('[data-support-status]').innerText(), /печатает/);
+    await Promise.all([
+      adminPage.waitForNavigation(),
+      adminPage.click('[data-admin-chat-form] button[type="submit"]')
+    ]);
+    await widgetPage.waitForFunction(() => {
+      const box = document.querySelector('[data-support-messages]');
+      return box && box.innerText.includes('Сейчас всё проверим');
+    }, null, { timeout: 6000 });
+    pass('Виджет поддержки: живой ответ админа с индикатором печати');
+
+    await widgetGuest.context.close();
     await adminCtx.context.close();
 
     assert.deepEqual(errors, [], `Ошибки браузера:\n${errors.join('\n')}`);

@@ -80,8 +80,9 @@ export class OrderService {
     const actor = { userId, sessionId };
     const email = String(input.email || req.user?.email || '').trim().toLowerCase();
     if (!isValidEmail(email)) throw new AppError('INVALID_EMAIL', 'Укажите корректный email для получения заказа', 400, { field: 'email' });
-    const customerName = sanitizeText(input.customerName || req.user?.name || '', 80);
-    if (customerName.length < 2) throw new AppError('INVALID_NAME', 'Укажите имя получателя', 400, { field: 'customerName' });
+    let customerName = sanitizeText(input.customerName || req.user?.name || '', 80);
+    if (customerName && customerName.length < 2) throw new AppError('INVALID_NAME', 'Укажите имя получателя', 400, { field: 'customerName' });
+    if (!customerName) customerName = 'Покупатель';
 
     const view = this.carts.buildView(cart, { userId, email });
     if (!view.items.length || view.rawCount <= 0) throw new AppError('CART_EMPTY', 'Корзина пуста', 400);
@@ -90,16 +91,32 @@ export class OrderService {
       throw new AppError('CART_STOCK_ISSUES', message, 409, { issues: view.issues });
     }
 
+    const isTest = Boolean(input.testPayment);
+    if (isTest && !this.config.testPayment?.enabled) {
+      throw new AppError('TEST_PAYMENT_DISABLED', 'Тестовая оплата отключена', 403);
+    }
+
     let promoResult = null;
-    if (cart.promo_code) {
+    if (!isTest && cart.promo_code) {
       promoResult = this.promos.validate(cart.promo_code, view.subtotal, { userId, email });
       if (!promoResult.ok) {
         throw new AppError(promoResult.error || 'PROMO_INVALID', promoResult.message, 409, { promoCode: cart.promo_code });
       }
     }
 
-    const discount = promoResult ? promoResult.discount : 0;
-    const total = Math.max(0, view.subtotal - discount);
+    let discount;
+    let total;
+    if (isTest) {
+      const testAmount = Number(this.config.testPayment?.amount);
+      if (!Number.isInteger(testAmount) || testAmount <= 0) {
+        throw new AppError('TEST_PAYMENT_INVALID_AMOUNT', 'Некорректная сумма тестовой оплаты', 500);
+      }
+      total = Math.min(testAmount, view.subtotal);
+      discount = view.subtotal - total;
+    } else {
+      discount = promoResult ? promoResult.discount : 0;
+      total = Math.max(0, view.subtotal - discount);
+    }
     if (total <= 0) throw new AppError('INVALID_TOTAL', 'Сумма заказа должна быть больше нуля', 400);
 
     const now = new Date();
@@ -123,7 +140,8 @@ export class OrderService {
             discount,
             total,
             promoCode: promoResult ? promoResult.code : null,
-            paymentProvider: 'zombiepay',
+            paymentProvider: this.config.paymentProvider || 'zombiepay',
+            isTest,
             idempotencyKey: rawKey || `ord_${randomBase64Url(18)}`,
             reserveExpiresAt
           });
@@ -152,7 +170,7 @@ export class OrderService {
       const reserveItems = view.items
         .filter((item) => item.billableQuantity > 0)
         .map((item) => ({ variantId: item.variantId, quantity: item.billableQuantity, productName: item.productName, variantTitle: item.variantTitle }));
-      this.inventory.reserveForOrder(created.id, reserveItems, reserveExpiresAt);
+      this.inventory.reserveForOrder(created.id, reserveItems, reserveExpiresAt, { skipInventoryKeys: isTest });
 
       if (promoResult) {
         this.promos.repo.createUsage({
@@ -165,6 +183,17 @@ export class OrderService {
       }
 
       this.orders.addHistory(created.id, 'created', 'Заказ создан, товар зарезервирован');
+
+      if (isTest) {
+        const paidAt = nowIso();
+        const providerPaymentId = `test_${created.public_id}`;
+        this.db.prepare(`
+          INSERT INTO payments (order_id, provider, provider_payment_id, idempotency_key, amount, currency, status,
+            confirmation_url, is_exceptional, created_at, updated_at, paid_at)
+          VALUES (?, 'test', ?, ?, ?, 'RUB', 'succeeded', NULL, 0, ?, ?, ?)
+        `).run(created.id, providerPaymentId, providerPaymentId, total, paidAt, paidAt, paidAt);
+        this.markPaid(created.id, { paidAt });
+      }
 
       this.carts.repo.deleteAllItems(cart.id);
       this.carts.repo.setPromo(cart.id, null);
@@ -213,7 +242,7 @@ export class OrderService {
       deliveredCount,
       canPay: RETRYABLE_STATUSES.includes(order.status),
       canCancel: ACTIVE_STATUSES.includes(order.status),
-      canRefund: ['paid', 'fulfilled'].includes(order.status) && deliveredCount > 0 && !pendingRefund,
+      canRefund: !order.is_test && ['paid', 'fulfilled'].includes(order.status) && deliveredCount > 0 && !pendingRefund,
       pendingRefund: Boolean(pendingRefund)
     };
   }
@@ -297,7 +326,7 @@ export class OrderService {
     if (order.status === 'refunded') return { order, statusChanged: false };
     if (!PAID_STATUSES.includes(order.status)) {
       this.orders.updateStatus(order.id, 'paid', { paidAt: order.paid_at || paidAt });
-      this.orders.addHistory(order.id, 'paid', 'Оплата подтверждена платёжным провайдером');
+      this.orders.addHistory(order.id, 'paid', 'Оплата подтверждена');
     }
     this.promos.markUsageUsed(order.id);
     const fulfillment = this.fulfillPaidOrder(order.id);

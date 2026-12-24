@@ -26,6 +26,7 @@ export class RefundService {
 
   assertRequestable(order) {
     if (!order) throw new AppError('ORDER_NOT_FOUND', 'Заказ не найден', 404);
+    if (order.is_test) throw new AppError('REFUND_NOT_ALLOWED', 'Тестовый заказ нельзя вернуть: деньги не списывались', 409);
     if (!['paid', 'fulfilled'].includes(order.status)) {
       if (order.status === 'refund_pending') throw new AppError('REFUND_ALREADY_PENDING', 'Заявка на возврат по этому заказу уже рассматривается', 409);
       if (order.status === 'refunded') throw new AppError('REFUND_ALREADY_DONE', 'Возврат по этому заказу уже выполнен', 409);

@@ -92,7 +92,6 @@ export class ReviewService {
       throw new AppError('INVALID_RATING', 'Оценка должна быть от 1 до 5', 400, { field: 'rating' });
     }
     const cleanText = sanitizeText(text, 2000);
-    if (cleanText.length < 10) throw new AppError('REVIEW_TOO_SHORT', 'Текст отзыва должен содержать не менее 10 символов', 400, { field: 'text' });
     return { rating: value, text: cleanText };
   }
 

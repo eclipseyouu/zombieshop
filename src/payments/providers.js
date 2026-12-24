@@ -59,7 +59,7 @@ export class ZombiePayProvider {
         amount: order.total,
         currency: 'RUB',
         order_number: order.order_number,
-        description: `Заказ ${order.order_number} в ZombieShop`,
+        description: `Заказ ${order.order_number}${order.is_test ? ' (тестовый)' : ''} в ZombieShop`,
         return_url: returnUrl,
         metadata: { order_public_id: order.public_id, order_id: order.id }
       }
@@ -84,12 +84,12 @@ export class ZombiePayProvider {
 }
 
 export class YooKassaProvider {
-  constructor({ shopId, secretKey, timeoutMs = 8000 }) {
+  constructor({ shopId, secretKey, timeoutMs = 8000, apiUrl = 'https://api.yookassa.ru/v3' }) {
     this.name = 'yookassa';
     this.shopId = shopId || '';
     this.secretKey = secretKey || '';
     this.timeoutMs = timeoutMs;
-    this.baseUrl = 'https://api.yookassa.ru/v3';
+    this.baseUrl = String(apiUrl || 'https://api.yookassa.ru/v3').replace(/\/+$/, '');
   }
 
   assertConfigured() {
@@ -151,8 +151,12 @@ export class YooKassaProvider {
         amount: { value: (order.total / 100).toFixed(2), currency: 'RUB' },
         capture: true,
         confirmation: { type: 'redirect', return_url: returnUrl },
-        description: `Заказ ${order.order_number} в ZombieShop`,
-        metadata: { order_public_id: order.public_id, order_number: order.order_number }
+        description: `Заказ ${order.order_number}${order.is_test ? ' (тестовый)' : ''} в ZombieShop`,
+        metadata: {
+          order_public_id: order.public_id,
+          order_number: order.order_number,
+          is_test: order.is_test ? '1' : '0'
+        }
       }
     });
     return {
@@ -165,6 +169,13 @@ export class YooKassaProvider {
 
   async getPayment(providerPaymentId) {
     const data = await this.request('GET', `/payments/${encodeURIComponent(providerPaymentId)}`);
+    if (data?.id && String(data.id) !== String(providerPaymentId)) {
+      throw new AppError('PAYMENT_ID_MISMATCH', 'Идентификатор платежа ЮKassa не совпадает с запрошенным', 502);
+    }
+    const recipientAccount = data?.recipient?.account_id ?? data?.recipient?.gateway_id;
+    if (this.shopId && recipientAccount && String(recipientAccount) !== String(this.shopId)) {
+      throw new AppError('PAYMENT_RECIPIENT_MISMATCH', 'Платёж оформлен на другой магазин ЮKassa', 502);
+    }
     return {
       id: data.id,
       status: this.mapStatus(data.status),
@@ -205,6 +216,7 @@ export function createProvider(name, config) {
     return new YooKassaProvider({
       shopId: config.yookassa?.shopId,
       secretKey: config.yookassa?.secretKey,
+      apiUrl: config.yookassa?.apiUrl,
       timeoutMs: config.paymentTimeoutMs
     });
   }

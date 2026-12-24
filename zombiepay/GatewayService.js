@@ -183,21 +183,23 @@ export class GatewayService {
       case 'success': return { status: 'succeeded', event: 'payment.succeeded', paymentMethod: 'card' };
       case 'duplicate_webhook': return { status: 'succeeded', event: 'payment.succeeded', paymentMethod: 'card', duplicate: true };
       case 'retry_webhook': return { status: 'succeeded', event: 'payment.succeeded', paymentMethod: 'card' };
-      case 'declined': return { status: 'failed', event: 'payment.failed', errorCode: 'CARD_DECLINED', errorMessage: 'Банк отклонил операцию (учебный сценарий)' };
-      case 'insufficient_funds': return { status: 'failed', event: 'payment.failed', errorCode: 'INSUFFICIENT_FUNDS', errorMessage: 'Недостаточно средств на карте (учебный сценарий)' };
+      case 'declined': return { status: 'failed', event: 'payment.failed', errorCode: 'CARD_DECLINED', errorMessage: 'Банк отклонил операцию. Проверьте данные карты или попробуйте другую карту.' };
+      case 'insufficient_funds': return { status: 'failed', event: 'payment.failed', errorCode: 'INSUFFICIENT_FUNDS', errorMessage: 'Недостаточно средств на карте. Попробуйте другую карту.' };
       case 'cancelled': return { status: 'cancelled', event: 'payment.cancelled', errorCode: 'CANCELLED_BY_USER', errorMessage: 'Платёж отменён пользователем' };
       case 'expired': return { status: 'expired', event: 'payment.expired', errorCode: 'PAYMENT_EXPIRED', errorMessage: 'Срок оплаты истёк' };
       default: return null;
     }
   }
 
-  applyCheckoutScenario(token, { scenario }) {
+  applyCheckoutScenario(token, { scenario, cardLast4 } = {}) {
     const payment = this.getPaymentByToken(token);
     if (!payment) throw gatewayError('payment_not_found', 'Платёж не найден', 404);
     if (payment.status !== 'pending') {
       throw gatewayError('payment_not_pending', 'Платёж уже обработан', 409, { status: payment.status, redirect_url: this.redirectUrlFor(payment, payment.status) });
     }
-    const chosen = String(scenario || 'success');
+    const chosen = scenario !== undefined && scenario !== null && scenario !== ''
+      ? String(scenario)
+      : (String(cardLast4 || '') === '0002' ? 'declined' : 'success');
     if (!this._scenarioKeys.includes(chosen)) throw gatewayError('invalid_scenario', 'Неизвестный сценарий оплаты', 400);
 
     if (chosen === 'delayed') {
@@ -289,7 +291,7 @@ export class GatewayService {
     const now = nowIso();
     const id = `ref_${randomBase64Url(12)}`;
     const status = simulateFailure ? 'failed' : 'succeeded';
-    const errorMessage = simulateFailure ? 'Банк-эмитент отклонил возврат (учебный сценарий)' : null;
+    const errorMessage = simulateFailure ? 'Банк-эмитент отклонил возврат (тестовый сценарий)' : null;
     this.db.prepare(`
       INSERT INTO gateway_refunds (id, payment_id, amount, currency, reason, status, idempotency_key, error_message, created_at, updated_at, completed_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

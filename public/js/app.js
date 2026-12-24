@@ -193,6 +193,7 @@
     var stockEl = qs('[data-buy-stock]', form);
     var qtyEl = qs('[data-buy-qty]', form);
     var submitBtn = qs('[data-buy-submit]', form);
+    var goCart = qs('[data-go-cart]', form);
     var radios = qsa('input[name="variantId"]', form);
 
     function selectedRadio() {
@@ -248,6 +249,10 @@
         if (data && submitBtn) {
           submitBtn.classList.add('added');
           setTimeout(function () { submitBtn.classList.remove('added'); }, 1400);
+        }
+        if (data && goCart) {
+          goCart.hidden = false;
+          createIcons(goCart);
         }
       }).finally(function () {
         if (submitBtn) {
@@ -388,9 +393,20 @@
     var errorBox = qs('[data-checkout-error]', form);
     var submitBtn = qs('[data-checkout-submit]', form);
     var idempotencyInput = qs('input[name="idempotencyKey"]', form);
+    var initialLabel = submitBtn ? submitBtn.innerHTML : '';
 
-    form.addEventListener('submit', function (event) {
-      event.preventDefault();
+    function setBusy(busy) {
+      if (!submitBtn) return;
+      submitBtn.disabled = busy;
+      if (!busy) {
+        submitBtn.innerHTML = initialLabel;
+        createIcons(submitBtn);
+      } else {
+        submitBtn.textContent = 'Создаём заказ...';
+      }
+    }
+
+    function submitCheckout() {
       if (errorBox) { errorBox.hidden = true; errorBox.textContent = ''; }
       var emailInput = qs('input[name="email"]', form);
       var nameInput = qs('input[name="customerName"]', form);
@@ -402,14 +418,14 @@
         return;
       }
       var idempotencyKey = idempotencyInput ? idempotencyInput.value.trim() : '';
-      var originalLabel = submitBtn ? submitBtn.innerHTML : '';
-      if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Создаём заказ...';
-      }
+      setBusy(true);
       api('/api/orders', {
         method: 'POST',
-        body: { email: email, customerName: customerName, idempotencyKey: idempotencyKey },
+        body: {
+          email: email,
+          customerName: customerName,
+          idempotencyKey: idempotencyKey
+        },
         headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined
       })
         .then(function (data) {
@@ -423,12 +439,13 @@
           } else {
             toast(error.message, 'error');
           }
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = originalLabel;
-            createIcons(submitBtn);
-          }
+          setBusy(false);
         });
+    }
+
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      submitCheckout();
     });
   }
 
@@ -541,6 +558,420 @@
 
   // ---------- Support chat ----------
 
+  function supportSenderLabel(type, adminView) {
+    if (adminView) {
+      if (type === 'customer') return 'Покупатель';
+      if (type === 'operator') return 'Оператор';
+      return 'Автоответ';
+    }
+    if (type === 'customer') return 'Вы';
+    return 'Поддержка';
+  }
+
+  function buildChatMessageNode(message, options) {
+    var adminView = Boolean(options && options.admin);
+    var wrap = document.createElement('div');
+    wrap.className = 'chat-msg chat-' + (message.sender_type || 'system');
+    wrap.dataset.msgId = String(message.id);
+    var bubble = document.createElement('div');
+    bubble.className = 'chat-bubble';
+    bubble.textContent = message.body || '';
+    var meta = document.createElement('small');
+    meta.className = 'muted';
+    meta.appendChild(document.createTextNode(supportSenderLabel(message.sender_type, adminView) + ' \u00B7 ' + formatDateTime(message.created_at)));
+    if (message.sender_type === 'customer' && !adminView) {
+      var ticks = document.createElement('span');
+      ticks.className = 'chat-ticks' + (message.is_read ? ' read' : '');
+      ticks.textContent = message.is_read ? '\u2713\u2713' : '\u2713';
+      ticks.setAttribute('aria-label', message.is_read ? 'Прочитано' : 'Отправлено');
+      meta.appendChild(document.createTextNode(' '));
+      meta.appendChild(ticks);
+    }
+    wrap.appendChild(bubble);
+    wrap.appendChild(meta);
+    return wrap;
+  }
+
+  function createTypingIndicator(text) {
+    var node = document.createElement('div');
+    node.className = 'chat-typing';
+    node.setAttribute('data-typing-indicator', '');
+    var dots = document.createElement('span');
+    dots.className = 'typing-dots';
+    dots.innerHTML = '<i></i><i></i><i></i>';
+    node.appendChild(dots);
+    node.appendChild(document.createTextNode(text || 'Поддержка печатает\u2026'));
+    return node;
+  }
+
+  function markMessageRead(box, id) {
+    var node = qs('[data-msg-id="' + id + '"]', box);
+    if (!node) return;
+    var ticks = qs('.chat-ticks', node);
+    if (!ticks) return;
+    ticks.textContent = '\u2713\u2713';
+    ticks.classList.add('read');
+    ticks.setAttribute('aria-label', 'Прочитано');
+  }
+
+  function initSupportWidget() {
+    var root = qs('[data-support-widget]');
+    if (!root) return;
+    var toggle = qs('[data-support-toggle]', root);
+    var win = qs('[data-support-window]', root);
+    var closeBtn = qs('[data-support-close]', root);
+    var box = qs('[data-support-messages]', root);
+    var form = qs('[data-support-form]', root);
+    var input = form ? qs('input[name="body"]', form) : null;
+    var statusEl = qs('[data-support-status]', root);
+    var badge = qs('[data-support-unread]', root);
+    var quickButtons = qsa('[data-quick-key]', root);
+    if (!toggle || !win || !box || !form || !input) return;
+
+    var chatId = null;
+    var chatStatus = 'open';
+    var lastFetchedId = 0;
+    var rendered = {};
+    var pending = {};
+    var typingUntil = 0;
+    var typingTimer = null;
+    var pollTimer = null;
+    var pollInFlight = false;
+    var isOpen = false;
+    var loaded = false;
+    var sending = false;
+    var serverTyping = false;
+    var lastTypingSent = 0;
+
+    function scrollToBottom() {
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function clearWelcome() {
+      var welcome = qs('.support-welcome', box);
+      if (welcome && welcome.parentNode) welcome.parentNode.removeChild(welcome);
+    }
+
+    function renderWelcome() {
+      box.innerHTML = '';
+      var node = document.createElement('div');
+      node.className = 'support-welcome';
+      node.textContent = 'Здравствуйте! Напишите вопрос — обычно отвечаем быстро.';
+      box.appendChild(node);
+    }
+
+    function isTyping() {
+      return Date.now() < typingUntil || serverTyping;
+    }
+
+    function updateStatus() {
+      var typing = isTyping();
+      root.classList.toggle('is-typing', typing);
+      if (statusEl) {
+        if (typing) statusEl.textContent = 'печатает\u2026';
+        else if (chatStatus === 'closed') statusEl.textContent = 'диалог закрыт';
+        else statusEl.textContent = 'онлайн \u00B7 обычно отвечаем быстро';
+      }
+      if (chatStatus === 'closed' && chatId) {
+        input.disabled = true;
+        input.placeholder = 'Диалог закрыт';
+      } else {
+        input.disabled = false;
+        input.placeholder = 'Напишите сообщение...';
+      }
+      var indicator = qs('[data-typing-indicator]', box);
+      if (typing) {
+        if (!indicator) {
+          indicator = createTypingIndicator('Поддержка печатает\u2026');
+          box.appendChild(indicator);
+          scrollToBottom();
+        }
+      } else if (indicator && indicator.parentNode) {
+        indicator.parentNode.removeChild(indicator);
+      }
+    }
+
+    function renderMessage(message) {
+      if (!message || message.id == null || rendered[message.id]) return;
+      rendered[message.id] = true;
+      delete pending[message.id];
+      clearWelcome();
+      box.appendChild(buildChatMessageNode(message));
+      scrollToBottom();
+    }
+
+    function flushPending() {
+      typingTimer = null;
+      var ids = Object.keys(pending).map(Number).sort(function (a, b) { return a - b; });
+      if (!ids.length) {
+        updateStatus();
+        return;
+      }
+      ids.forEach(function (id) {
+        var message = pending[id];
+        delete pending[id];
+        rendered[id] = true;
+        clearWelcome();
+        box.appendChild(buildChatMessageNode(message));
+      });
+      typingUntil = 0;
+      scrollToBottom();
+      updateStatus();
+    }
+
+    function scheduleFlush() {
+      if (typingTimer) clearTimeout(typingTimer);
+      if (!Object.keys(pending).length) {
+        typingTimer = null;
+        updateStatus();
+        return;
+      }
+      var delay = Math.max(0, typingUntil - Date.now());
+      typingTimer = setTimeout(flushPending, delay + 30);
+      updateStatus();
+    }
+
+    function queuePending(message, delayMs) {
+      if (!message || message.id == null || rendered[message.id] || pending[message.id]) return;
+      pending[message.id] = message;
+      if (delayMs > 0) {
+        var target = Date.now() + delayMs;
+        if (target > typingUntil) typingUntil = target;
+      }
+      scheduleFlush();
+    }
+
+    function applyMessages(messages, options) {
+      var opts = options || {};
+      (messages || []).forEach(function (message) {
+        if (!message || message.id == null) return;
+        lastFetchedId = Math.max(lastFetchedId, message.id);
+        if (rendered[message.id] || pending[message.id]) return;
+        if (opts.initial) {
+          renderMessage(message);
+          return;
+        }
+        if (message.sender_type === 'customer') {
+          renderMessage(message);
+          return;
+        }
+        if (message.sender_type === 'system' && opts.systemDelay) {
+          queuePending(message, opts.systemDelay);
+          return;
+        }
+        queuePending(message, isTyping() ? 0 : 900);
+      });
+    }
+
+    function applyReadIds(ids) {
+      (ids || []).forEach(function (id) { markMessageRead(box, id); });
+    }
+
+    function resetChatState() {
+      chatId = null;
+      chatStatus = 'open';
+      lastFetchedId = 0;
+      rendered = {};
+      pending = {};
+      typingUntil = 0;
+      serverTyping = false;
+      if (typingTimer) {
+        clearTimeout(typingTimer);
+        typingTimer = null;
+      }
+      box.innerHTML = '';
+    }
+
+    function selectChat(id) {
+      resetChatState();
+      chatId = id;
+      return api('/api/support/chats/' + encodeURIComponent(id) + '/messages')
+        .then(function (data) {
+          if (data.chat) chatStatus = data.chat.status;
+          serverTyping = Boolean(data.typing && data.typing.operator);
+          applyMessages(data.messages || [], { initial: true });
+          applyReadIds(data.readIds || []);
+          if (!(data.messages || []).length) renderWelcome();
+          updateStatus();
+          scrollToBottom();
+          startPolling();
+        })
+        .catch(function (error) {
+          toast(error.message, 'error');
+          resetChatState();
+          renderWelcome();
+          updateStatus();
+        });
+    }
+
+    function updateUnread(chats) {
+      if (!badge) return;
+      var count = (chats || []).reduce(function (sum, chat) { return sum + (Number(chat.unread) || 0); }, 0);
+      badge.textContent = String(count);
+      badge.hidden = count <= 0 || isOpen;
+    }
+
+    function refreshUnread() {
+      return api('/api/support/chats')
+        .then(function (data) { updateUnread(data.chats || []); })
+        .catch(function () { /* ignore background errors */ });
+    }
+
+    function loadLatestChat() {
+      return api('/api/support/chats')
+        .then(function (data) {
+          var chats = data.chats || [];
+          updateUnread(chats);
+          var openChat = chats.find(function (chat) { return chat.status === 'open'; }) || null;
+          if (openChat) return selectChat(openChat.id);
+          resetChatState();
+          renderWelcome();
+          updateStatus();
+          return null;
+        })
+        .catch(function () {
+          resetChatState();
+          renderWelcome();
+          updateStatus();
+        });
+    }
+
+    function pollMessages() {
+      if (!chatId || pollInFlight) return;
+      pollInFlight = true;
+      api('/api/support/chats/' + encodeURIComponent(chatId) + '/messages?after=' + lastFetchedId)
+        .then(function (data) {
+          if (data.chat) chatStatus = data.chat.status;
+          serverTyping = Boolean(data.typing && data.typing.operator);
+          applyReadIds(data.readIds || []);
+          applyMessages(data.messages || [], {});
+          updateStatus();
+        })
+        .catch(function () { /* keep polling */ })
+        .finally(function () { pollInFlight = false; });
+    }
+
+    function startPolling() {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(function () {
+        if (isOpen && chatId) pollMessages();
+      }, 1200);
+    }
+
+    function setComposerBusy(busy) {
+      input.disabled = busy;
+      var submit = qs('button[type="submit"]', form);
+      if (submit) submit.disabled = busy;
+      quickButtons.forEach(function (button) { button.disabled = busy; });
+    }
+
+    function sendMessage(body, quickKey) {
+      var text = String(body || '').trim();
+      if (sending || (!text && !quickKey)) return;
+      sending = true;
+      setComposerBusy(true);
+      var request;
+      if (!chatId) {
+        request = api('/api/support/chats', {
+          method: 'POST',
+          body: {
+            message: text,
+            quickKey: quickKey || '',
+            subject: text.slice(0, 60) || 'Чат с сайта'
+          }
+        }).then(function (data) {
+          resetChatState();
+          chatId = data.chat.id;
+          chatStatus = data.chat.status;
+          serverTyping = Boolean(data.typing && data.typing.operator);
+          applyMessages(data.messages || [], { systemDelay: quickKey ? 1600 : 0 });
+          startPolling();
+        });
+      } else {
+        request = api('/api/support/chats/' + encodeURIComponent(chatId) + '/messages', {
+          method: 'POST',
+          body: { body: text, quickKey: quickKey || '' }
+        }).then(function (data) {
+          applyMessages(data.messages || [], { systemDelay: quickKey ? 1600 : 0 });
+        });
+      }
+      request
+        .then(function () {
+          if (isOpen) scrollToBottom();
+        })
+        .catch(function (error) {
+          toast(error.message, 'error');
+        })
+        .finally(function () {
+          sending = false;
+          setComposerBusy(false);
+          updateStatus();
+        });
+    }
+
+    function notifyTyping() {
+      if (!chatId || sending) return;
+      var now = Date.now();
+      if (now - lastTypingSent < 1200) return;
+      lastTypingSent = now;
+      api('/api/support/chats/' + encodeURIComponent(chatId) + '/typing', { method: 'POST', body: {} })
+        .catch(function () { /* typing is best-effort */ });
+    }
+
+    function setOpen(open) {
+      isOpen = open;
+      win.hidden = !open;
+      win.classList.toggle('open', open);
+      root.classList.toggle('open', open);
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) {
+        if (badge) badge.hidden = true;
+        if (!loaded || (chatId && chatStatus === 'closed')) {
+          loaded = true;
+          loadLatestChat();
+        } else if (chatId) {
+          pollMessages();
+          startPolling();
+        } else {
+          renderWelcome();
+          updateStatus();
+        }
+        setTimeout(function () { if (!input.disabled) input.focus(); }, 50);
+      } else {
+        if (pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+        refreshUnread();
+      }
+    }
+
+    toggle.addEventListener('click', function () { setOpen(!isOpen); });
+    if (closeBtn) closeBtn.addEventListener('click', function () { setOpen(false); });
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      sendMessage(text, '');
+    });
+    input.addEventListener('input', notifyTyping);
+    quickButtons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        var key = button.dataset.quickKey || '';
+        var label = button.textContent.trim();
+        sendMessage(label, key);
+      });
+    });
+
+    renderWelcome();
+    updateStatus();
+    refreshUnread();
+    setInterval(function () {
+      if (!isOpen) refreshUnread();
+    }, 5000);
+  }
+
   function initSupportChat() {
     var head = qs('[data-support-chat]');
     if (!head) return;
@@ -553,56 +984,47 @@
     function lastId() {
       var nodes = qsa('[data-msg-id]', box);
       if (!nodes.length) return 0;
-      return Number(nodes[nodes.length - 1].dataset.msgId) || 0;
+      var max = 0;
+      nodes.forEach(function (node) { max = Math.max(max, Number(node.dataset.msgId) || 0); });
+      return max;
     }
 
-    function senderLabel(type) {
-      if (type === 'customer') return 'Вы';
-      if (type === 'operator') return 'Оператор';
-      return 'Автоответ';
-    }
-
-    function append(message) {
-      var wrap = document.createElement('div');
-      wrap.className = 'chat-msg chat-' + (message.sender_type || 'system');
-      wrap.dataset.msgId = String(message.id);
-      var bubble = document.createElement('div');
-      bubble.className = 'chat-bubble';
-      bubble.textContent = message.body || '';
-      var meta = document.createElement('small');
-      meta.className = 'muted';
-      meta.textContent = senderLabel(message.sender_type) + ' \u00B7 ' + formatDateTime(message.created_at);
-      wrap.appendChild(bubble);
-      wrap.appendChild(meta);
-      box.appendChild(wrap);
+    function setTyping(active) {
+      var indicator = qs('[data-typing-indicator]', box);
+      if (active) {
+        if (!indicator) {
+          indicator = createTypingIndicator('Поддержка печатает\u2026');
+          box.appendChild(indicator);
+          box.scrollTop = box.scrollHeight;
+        }
+      } else if (indicator && indicator.parentNode) {
+        indicator.parentNode.removeChild(indicator);
+      }
     }
 
     var polling = true;
+    var pollInFlight = false;
+    var lastTypingSent = 0;
     document.addEventListener('visibilitychange', function () {
       polling = !document.hidden;
     });
 
-    setInterval(function () {
-      if (!polling) return;
-      fetch('/api/support/chats/' + encodeURIComponent(chatId) + '/messages?after=' + lastId(), {
-        headers: { 'Accept': 'application/json' },
-        credentials: 'same-origin'
-      })
-        .then(function (response) {
-          if (!response.ok) throw new Error('HTTP ' + response.status);
-          return response.json();
-        })
+    function poll() {
+      if (!polling || pollInFlight) return;
+      pollInFlight = true;
+      api('/api/support/chats/' + encodeURIComponent(chatId) + '/messages?after=' + lastId())
         .then(function (data) {
           if (!data || !data.success || !Array.isArray(data.messages)) return;
           var nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
           var added = 0;
           data.messages.forEach(function (message) {
-            if (message.sender_type === 'customer') return;
             if (qs('[data-msg-id="' + message.id + '"]', box)) return;
-            append(message);
+            box.appendChild(buildChatMessageNode(message));
             added += 1;
           });
+          (data.readIds || []).forEach(function (id) { markMessageRead(box, id); });
           if (added && nearBottom) box.scrollTop = box.scrollHeight;
+          setTyping(Boolean(data.typing && data.typing.operator));
           if (data.chat && data.chat.status === 'closed') {
             var form = qs('.chat-form-row');
             if (form) {
@@ -613,8 +1035,118 @@
             }
           }
         })
-        .catch(function () { /* ignore polling errors */ });
-    }, 5000);
+        .catch(function () { /* ignore polling errors */ })
+        .finally(function () { pollInFlight = false; });
+    }
+
+    var pageForm = qs('[data-support-page-form]');
+    if (pageForm) {
+      var pageInput = qs('input[name="body"]', pageForm);
+      pageForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+        if (!pageInput) return;
+        var body = pageInput.value.trim();
+        if (!body) return;
+        pageInput.value = '';
+        api('/api/support/chats/' + encodeURIComponent(chatId) + '/messages', {
+          method: 'POST',
+          body: { body: body }
+        }).then(function (data) {
+          var delayed = [];
+          (data.messages || []).forEach(function (message) {
+            if (qs('[data-msg-id="' + message.id + '"]', box)) return;
+            if (message.sender_type === 'system') {
+              delayed.push(message);
+              return;
+            }
+            box.appendChild(buildChatMessageNode(message));
+          });
+          box.scrollTop = box.scrollHeight;
+          if (delayed.length) {
+            setTyping(true);
+            setTimeout(function () {
+              delayed.forEach(function (message) {
+                if (!qs('[data-msg-id="' + message.id + '"]', box)) box.appendChild(buildChatMessageNode(message));
+              });
+              setTyping(false);
+              box.scrollTop = box.scrollHeight;
+            }, 900);
+          }
+        }).catch(function (error) { toast(error.message, 'error'); });
+      });
+      if (pageInput) {
+        pageInput.addEventListener('input', function () {
+          var now = Date.now();
+          if (now - lastTypingSent < 1200) return;
+          lastTypingSent = now;
+          api('/api/support/chats/' + encodeURIComponent(chatId) + '/typing', { method: 'POST', body: {} })
+            .catch(function () { /* best-effort */ });
+        });
+      }
+    }
+
+    setInterval(poll, 1500);
+  }
+
+  function initAdminSupportChat() {
+    var box = qs('[data-admin-chat]');
+    if (!box) return;
+    var chatId = box.dataset.adminChat;
+    if (!chatId) return;
+
+    function lastId() {
+      var max = 0;
+      qsa('[data-msg-id]', box).forEach(function (node) { max = Math.max(max, Number(node.dataset.msgId) || 0); });
+      return max;
+    }
+
+    function setTyping(active) {
+      var indicator = qs('[data-typing-indicator]', box);
+      if (active) {
+        if (!indicator) {
+          indicator = createTypingIndicator('Покупатель печатает\u2026');
+          box.appendChild(indicator);
+          box.scrollTop = box.scrollHeight;
+        }
+      } else if (indicator && indicator.parentNode) {
+        indicator.parentNode.removeChild(indicator);
+      }
+    }
+
+    var pollInFlight = false;
+    function poll() {
+      if (pollInFlight) return;
+      pollInFlight = true;
+      api('/api/support/chats/' + encodeURIComponent(chatId) + '/messages?after=' + lastId())
+        .then(function (data) {
+          if (!data || !data.success || !Array.isArray(data.messages)) return;
+          data.messages.forEach(function (message) {
+            if (qs('[data-msg-id="' + message.id + '"]', box)) return;
+            var empty = qs('.muted.small', box);
+            if (empty && empty.textContent.trim() === 'Сообщений нет.') empty.remove();
+            box.appendChild(buildChatMessageNode(message, { admin: true }));
+          });
+          setTyping(Boolean(data.typing && data.typing.customer));
+          box.scrollTop = box.scrollHeight;
+        })
+        .catch(function () { /* ignore polling errors */ })
+        .finally(function () { pollInFlight = false; });
+    }
+
+    var form = qs('[data-admin-chat-form]');
+    var textarea = form ? qs('textarea[name="body"]', form) : null;
+    if (textarea) {
+      var lastTypingSent = 0;
+      textarea.addEventListener('input', function () {
+        var now = Date.now();
+        if (now - lastTypingSent < 1200) return;
+        lastTypingSent = now;
+        api('/api/support/chats/' + encodeURIComponent(chatId) + '/typing', { method: 'POST', body: {} })
+          .catch(function () { /* best-effort */ });
+      });
+    }
+
+    setInterval(poll, 1500);
   }
 
   // ---------- Global delegated handlers ----------
@@ -648,6 +1180,21 @@
       return;
     }
 
+    var passwordToggle = target.closest('[data-password-toggle]');
+    if (passwordToggle) {
+      event.preventDefault();
+      var passwordControl = passwordToggle.closest('.password-control');
+      var passwordInput = passwordControl ? qs('input', passwordControl) : null;
+      if (!passwordInput) return;
+      var showPassword = passwordInput.type === 'password';
+      passwordInput.type = showPassword ? 'text' : 'password';
+      passwordToggle.setAttribute('aria-label', showPassword ? 'Скрыть пароль' : 'Показать пароль');
+      passwordToggle.setAttribute('aria-pressed', showPassword ? 'true' : 'false');
+      passwordToggle.innerHTML = '<i data-lucide="' + (showPassword ? 'eye-off' : 'eye') + '" class="icon"></i>';
+      createIcons(passwordToggle);
+      return;
+    }
+
     var addBtn = target.closest('[data-add-variant]');
     if (addBtn) {
       event.preventDefault();
@@ -656,12 +1203,19 @@
       addBtn.disabled = true;
       addToCart(addBtn.dataset.addVariant, 1, null).then(function (data) {
         if (data) {
-          addBtn.classList.add('added');
-          setTimeout(function () {
-            addBtn.classList.remove('added');
-            if (addBtn.innerHTML !== original) addBtn.innerHTML = original;
-            createIcons(addBtn);
-          }, 1200);
+          var card = addBtn.closest('.card');
+          var goCart = card ? qs('[data-go-cart]', card) : null;
+          if (goCart) {
+            goCart.hidden = false;
+            addBtn.hidden = true;
+          } else {
+            addBtn.classList.add('added');
+            setTimeout(function () {
+              addBtn.classList.remove('added');
+              if (addBtn.innerHTML !== original) addBtn.innerHTML = original;
+              createIcons(addBtn);
+            }, 1200);
+          }
         }
       }).finally(function () {
         addBtn.dataset.busy = '';
@@ -702,7 +1256,9 @@
     initCartPage();
     initCheckout();
     initOrderPage();
+    initSupportWidget();
     initSupportChat();
+    initAdminSupportChat();
   }
 
   if (document.readyState === 'loading') {

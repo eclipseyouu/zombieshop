@@ -4,7 +4,7 @@
 <main class="wrap page-main auth-wrap">
   <%- include('../partials/flash') %>
   <div class="panel auth-card">
-    <div class="auth-mascot"><img src="/images/mascot/zombie.webp" alt=""></div>
+    <div class="auth-mascot"><img src="/images/mascot/zombie.webp?v=3" alt=""></div>
     <h1>Регистрация</h1>
     <p class="muted">Создайте аккаунт, чтобы заказы и цифровые коды сохранялись в личном кабинете.</p>
     <% if (error) { %>
@@ -21,16 +21,22 @@
         <span>Email</span>
         <input class="field" type="email" name="email" value="<%= values.email %>" autocomplete="email" required>
       </label>
-      <label class="form-field">
-        <span>Пароль</span>
-        <input class="field" type="password" name="password" autocomplete="new-password" minlength="8" required>
-        <small class="muted">Минимум 8 символов, буквы и цифры.</small>
-      </label>
-      <label class="form-field">
-        <span>Повторите пароль</span>
-        <input class="field" type="password" name="confirmPassword" autocomplete="new-password" minlength="8" required>
-      </label>
-      <label class="check"><input type="checkbox" name="acceptTerms" value="1"> <span>Принимаю условия учебного магазина и обработку данных</span></label>
+      <div class="form-field">
+        <span id="register-password-label">Пароль</span>
+        <div class="password-control">
+          <input class="field" id="register-password" type="password" name="password" autocomplete="new-password" minlength="8" aria-labelledby="register-password-label" aria-describedby="register-password-hint" required>
+          <button class="password-toggle" type="button" data-password-toggle aria-label="Показать пароль" aria-pressed="false"><i data-lucide="eye" class="icon"></i></button>
+        </div>
+        <small class="muted" id="register-password-hint">Минимум 8 символов, буквы и цифры.</small>
+      </div>
+      <div class="form-field">
+        <span id="register-confirm-label">Повторите пароль</span>
+        <div class="password-control">
+          <input class="field" id="register-confirm" type="password" name="confirmPassword" autocomplete="new-password" minlength="8" aria-labelledby="register-confirm-label" required>
+          <button class="password-toggle" type="button" data-password-toggle aria-label="Показать пароль" aria-pressed="false"><i data-lucide="eye" class="icon"></i></button>
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" name="acceptTerms" value="1"> <span>Принимаю условия магазина и обработку данных</span></label>
       <button class="btn primary full" type="submit"><i data-lucide="user-plus" class="icon"></i> Создать аккаунт</button>
     </form>
     <p class="auth-switch">Уже есть аккаунт? <a class="textlink" href="/login<%= next && next !== '/account' ? '?next=' + encodeURIComponent(next) : '' %>">Войти</a></p>

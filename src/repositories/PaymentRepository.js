@@ -73,7 +73,7 @@ export class PaymentRepository {
   }
 
   stats() {
-    const rows = this.db.prepare('SELECT status, COUNT(*) AS count, COALESCE(SUM(amount), 0) AS amount FROM payments GROUP BY status').all();
+    const rows = this.db.prepare("SELECT status, COUNT(*) AS count, COALESCE(SUM(amount), 0) AS amount FROM payments WHERE provider != 'test' GROUP BY status").all();
     const result = { total: 0, byStatus: {} };
     for (const row of rows) {
       result.byStatus[row.status] = { count: row.count, amount: row.amount };

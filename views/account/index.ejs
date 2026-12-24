@@ -35,19 +35,28 @@
         <h3>Смена пароля</h3>
         <form class="form-stack" action="/account/password" method="post">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <label class="form-field">
-            <span>Текущий пароль</span>
-            <input class="field" type="password" name="currentPassword" autocomplete="current-password" required>
-          </label>
+          <div class="form-field">
+            <span id="current-password-label">Текущий пароль</span>
+            <div class="password-control">
+              <input class="field" id="current-password" type="password" name="currentPassword" autocomplete="current-password" aria-labelledby="current-password-label" required>
+              <button class="password-toggle" type="button" data-password-toggle aria-label="Показать пароль" aria-pressed="false"><i data-lucide="eye" class="icon"></i></button>
+            </div>
+          </div>
           <div class="form-row">
-            <label class="form-field grow">
-              <span>Новый пароль</span>
-              <input class="field" type="password" name="newPassword" autocomplete="new-password" minlength="8" required>
-            </label>
-            <label class="form-field grow">
-              <span>Повторите новый пароль</span>
-              <input class="field" type="password" name="confirmPassword" autocomplete="new-password" minlength="8" required>
-            </label>
+            <div class="form-field grow">
+              <span id="new-password-label">Новый пароль</span>
+              <div class="password-control">
+                <input class="field" id="new-password" type="password" name="newPassword" autocomplete="new-password" minlength="8" aria-labelledby="new-password-label" required>
+                <button class="password-toggle" type="button" data-password-toggle aria-label="Показать пароль" aria-pressed="false"><i data-lucide="eye" class="icon"></i></button>
+              </div>
+            </div>
+            <div class="form-field grow">
+              <span id="confirm-password-label">Повторите новый пароль</span>
+              <div class="password-control">
+                <input class="field" id="confirm-password" type="password" name="confirmPassword" autocomplete="new-password" minlength="8" aria-labelledby="confirm-password-label" required>
+                <button class="password-toggle" type="button" data-password-toggle aria-label="Показать пароль" aria-pressed="false"><i data-lucide="eye" class="icon"></i></button>
+              </div>
+            </div>
           </div>
           <button class="btn secondary" type="submit"><i data-lucide="key-round" class="icon"></i> Изменить пароль</button>
           <p class="small muted">После смены пароля все другие сессии будут завершены.</p>

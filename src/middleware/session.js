@@ -82,7 +82,6 @@ export function createSessionMiddleware({ authService, users, sessions, config }
     res.locals.currentPath = req.path;
     res.locals.currentQuery = req.query || {};
     res.locals.indexingEnabled = Boolean(config.indexingEnabled);
-    res.locals.docsPublic = Boolean(config.docsPublic);
     res.locals.deliveryMode = config.deliveryMode;
     res.locals.supportEnabled = Boolean(config.supportEnabled);
     res.locals.appUrl = config.appUrl;

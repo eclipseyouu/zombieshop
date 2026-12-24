@@ -6,7 +6,7 @@ import { createLogger } from '../src/utils/logger.js';
 import { AppError } from '../src/utils/errors.js';
 import { safeEqual } from '../src/utils/crypto.js';
 import { rootDir } from '../src/config.js';
-import { GatewayService, SCENARIOS, GATEWAY_PAYMENT_STATUSES } from './GatewayService.js';
+import { GatewayService, GATEWAY_PAYMENT_STATUSES } from './GatewayService.js';
 
 export const GATEWAY_STATUS_LABELS = {
   pending: 'Ожидает оплаты',
@@ -37,12 +37,12 @@ function safeJsonForHtml(value) {
 
 function statusDescription(payment) {
   switch (payment.status) {
-    case 'succeeded': return 'Платёж успешно подтверждён банком. Магазин получит webhook и выдаст цифровой товар.';
+    case 'succeeded': return 'Платёж успешно подтверждён. Магазин получит подтверждение и выдаст цифровой товар.';
     case 'failed': return payment.error_message || 'Банк отклонил платёж. Вернитесь в магазин и попробуйте оплатить снова.';
     case 'cancelled': return payment.error_message || 'Платёж отменён. Вернитесь в магазин, чтобы завершить оплату позже.';
     case 'expired': return payment.error_message || 'Срок оплаты истёк. Резерв товара в магазине будет снят.';
-    case 'processing': return 'Банк обрабатывает платёж. Подтверждение придёт в магазин с задержкой.';
-    default: return 'Выберите сценарий оплаты и нажмите кнопку. Реальные деньги не списываются.';
+    case 'processing': return 'Банк обрабатывает платёж. Подтверждение поступит автоматически.';
+    default: return 'Введите данные банковской карты, чтобы оплатить заказ.';
   }
 }
 
@@ -73,7 +73,6 @@ export function createGatewayApp({ config, dbPath, logger = createLogger('zombie
 
   app.locals.formatRub = formatRub;
   app.locals.statusLabels = GATEWAY_STATUS_LABELS;
-  app.locals.scenarios = SCENARIOS;
 
   // ---------- Public pages ----------
 
@@ -81,7 +80,7 @@ export function createGatewayApp({ config, dbPath, logger = createLogger('zombie
     const payments = service.listRecentPayments(20).map((p) => ({ ...p, amountLabel: formatRub(p.amount) }));
     const events = service.listRecentWebhookEvents(25);
     res.render('home', {
-      title: 'ZombiePay — тестовый платёжный шлюз',
+      title: 'ZombiePay — платёжный шлюз',
       stats: service.stats(),
       payments,
       events,
@@ -112,11 +111,9 @@ export function createGatewayApp({ config, dbPath, logger = createLogger('zombie
     res.render('checkout', {
       title: `Оплата ${payment.shop_order_number} — ZombiePay`,
       payment: view,
-      scenarios: SCENARIOS,
       gatewayData: safeJsonForHtml({
         token: payment.confirmation_token,
         status: payment.status,
-        scenarios: Object.fromEntries(Object.entries(SCENARIOS).map(([key, v]) => [key, { title: v.title, description: v.description }])),
         amountLabel: view.amount_label
       })
     });

@@ -19,19 +19,25 @@ export function createConfig(env = process.env) {
   const resolvePath = (p) => (path.isAbsolute(p) ? p : path.resolve(rootDir, p));
   const nodeEnv = env.NODE_ENV || 'development';
   const zombiePayUrl = (env.ZOMBIEPAY_URL || `http://localhost:${toInt(env.ZOMBIEPAY_PORT, 4000)}`).replace(/\/+$/, '');
+  const appUrl = (env.APP_URL || `http://localhost:${toInt(env.PORT, 3000)}`).replace(/\/+$/, '');
+  const testPaymentAmount = toInt(env.TEST_PAYMENT_AMOUNT, 1);
 
   return {
     rootDir,
     nodeEnv,
     isProduction: nodeEnv === 'production',
     port: toInt(env.PORT, 3000),
-    appUrl: (env.APP_URL || `http://localhost:${toInt(env.PORT, 3000)}`).replace(/\/+$/, ''),
+    appUrl,
     databasePath: resolvePath(env.DATABASE_PATH || './data/zombieshop.db'),
     sessionSecret: env.SESSION_SECRET || '',
     sessionTtlHours: toInt(env.SESSION_TTL_HOURS, 168),
     paymentProvider: (env.PAYMENT_PROVIDER || 'zombiepay').toLowerCase(),
     paymentMode: env.PAYMENT_MODE || 'test',
     paymentTimeoutMs: toInt(env.PAYMENT_TIMEOUT_MS, 8000),
+    testPayment: {
+      enabled: toBool(env.TEST_PAYMENT_ENABLED, false),
+      amount: Math.max(1, testPaymentAmount)
+    },
     zombiePay: {
       port: toInt(env.ZOMBIEPAY_PORT, 4000),
       url: zombiePayUrl,
@@ -51,11 +57,12 @@ export function createConfig(env = process.env) {
     orderReservationMinutes: toInt(env.ORDER_RESERVATION_MINUTES, 15),
     webhookToleranceSeconds: toInt(env.WEBHOOK_TOLERANCE_SECONDS, 300),
     indexingEnabled: toBool(env.INDEXING_ENABLED, false),
-    docsPublic: toBool(env.DOCS_PUBLIC, true),
+    docsPublic: toBool(env.DOCS_PUBLIC, false),
     yookassa: {
       shopId: env.YOOKASSA_SHOP_ID || '',
       secretKey: env.YOOKASSA_SECRET_KEY || '',
-      returnUrl: env.YOOKASSA_RETURN_URL || `${(env.APP_URL || 'http://localhost:3000').replace(/\/+$/, '')}/payment/return`
+      apiUrl: (env.YOOKASSA_API_URL || 'https://api.yookassa.ru/v3').replace(/\/+$/, ''),
+      returnUrl: env.YOOKASSA_RETURN_URL || `${appUrl}/payment/return`
     },
     supportEnabled: toBool(env.SUPPORT_ENABLED, true)
   };

@@ -90,7 +90,7 @@ export class PaymentService {
       status: 'created'
     });
 
-    const returnUrl = `${this.config.appUrl}/payment/return?order=${encodeURIComponent(order.public_id)}`;
+    const returnUrl = this.buildReturnUrl(order);
     let gatewayResponse;
     try {
       gatewayResponse = await provider.createPayment({ order, idempotencyKey, returnUrl });
@@ -286,6 +286,114 @@ export class PaymentService {
       this.ordersRepo.addHistory(order.id, remoteStatus, remoteStatus === 'processing' ? 'Платёж обрабатывается' : 'Ожидается оплата');
     }
     return { result: 'processed', orderStatus: this.ordersRepo.findById(order.id).status };
+  }
+
+  buildReturnUrl(order) {
+    const rawUrl = this.config.yookassa?.returnUrl || `${this.config.appUrl}/payment/return`;
+    try {
+      const url = new URL(rawUrl);
+      url.searchParams.set('order', order.public_id);
+      return url.toString();
+    } catch {
+      return `${this.config.appUrl}/payment/return?order=${encodeURIComponent(order.public_id)}`;
+    }
+  }
+
+  async handleYooKassaNotification({ rawBody, headers = {} }) {
+    const bodyText = Buffer.isBuffer(rawBody) ? rawBody.toString('utf8') : String(rawBody ?? '');
+    let payload = null;
+    try { payload = JSON.parse(bodyText); } catch { payload = null; }
+
+    const event = payload?.event ? String(payload.event) : null;
+    const object = payload?.object && typeof payload.object === 'object' ? payload.object : null;
+    const providerPaymentId = object?.id ? String(object.id) : null;
+    const orderNumber = object?.metadata?.order_number ? String(object.metadata.order_number) : null;
+    const eventId = (headers['x-yookassa-event-id'] ? String(headers['x-yookassa-event-id']) : null)
+      || (event && providerPaymentId ? `yookassa:${event}:${providerPaymentId}` : null);
+    const logBase = {
+      eventId, type: event, paymentId: providerPaymentId, orderNumber, provider: 'yookassa',
+      payload: bodyText.slice(0, 50000), attempts: 1
+    };
+
+    if (!payload || !event || !providerPaymentId) {
+      this.webhookRepo.logEvent({ ...logBase, signatureValid: false, result: 'invalid_payload', error: 'Не хватает event или object.id' });
+      return { statusCode: 400, body: { received: false, status: 'invalid_payload' } };
+    }
+
+    if (!event.startsWith('payment.')) {
+      this.webhookRepo.logEvent({ ...logBase, signatureValid: false, result: 'ignored', error: `Неизвестный тип события: ${event}`, processedAt: nowIso() });
+      return { statusCode: 200, body: { received: true, status: 'ignored' } };
+    }
+
+    let remote;
+    try {
+      const provider = this.getProvider('yookassa');
+      remote = await provider.getPayment(providerPaymentId);
+    } catch (error) {
+      this.webhookRepo.logEvent({ ...logBase, signatureValid: false, result: 'error', error: `Не удалось проверить платёж через API: ${error.message}` });
+      if (this.logger) this.logger.error('yookassa.webhook_verify_failed', { eventId, error: error.message });
+      return { statusCode: 502, body: { received: false, status: 'verification_failed' } };
+    }
+
+    try {
+      const outcome = withTransaction(this.db, () => {
+        if (this.webhookRepo.isEventProcessed(eventId)) {
+          return { result: 'duplicate' };
+        }
+        const payment = this.paymentsRepo.findByProviderPaymentId('yookassa', providerPaymentId)
+          || (orderNumber ? this.findPaymentByOrderNumber('yookassa', orderNumber, providerPaymentId) : null);
+        if (!payment) {
+          this.webhookRepo.logEvent({ ...logBase, signatureValid: true, result: 'ignored', error: 'Платёж не найден в базе магазина', processedAt: nowIso() });
+          this.webhookRepo.markEventProcessed(eventId, event);
+          return { result: 'ignored', reason: 'payment_not_found' };
+        }
+        const order = this.ordersRepo.findById(payment.order_id);
+        if (!order) {
+          this.webhookRepo.logEvent({ ...logBase, signatureValid: true, result: 'ignored', error: 'Заказ не найден', processedAt: nowIso() });
+          this.webhookRepo.markEventProcessed(eventId, event);
+          return { result: 'ignored', reason: 'order_not_found' };
+        }
+        if (!payment.provider_payment_id) {
+          this.paymentsRepo.setProviderPaymentId(payment.id, providerPaymentId);
+          payment = this.paymentsRepo.findById(payment.id);
+        }
+        this.verifyRemoteAgainstLocal(order, payment, remote);
+        const result = this.applyRemotePayment(payment, order, remote);
+        this.webhookRepo.markEventProcessed(eventId, event);
+        return result;
+      });
+
+      this.webhookRepo.logEvent({
+        ...logBase, signatureValid: true,
+        result: outcome.result,
+        error: outcome.reason || null,
+        processedAt: nowIso()
+      });
+      if (this.logger) {
+        this.logger.info('yookassa.webhook_processed', { eventId, event, paymentId: providerPaymentId, result: outcome.result, orderStatus: outcome.orderStatus });
+      }
+      return {
+        statusCode: 200,
+        body: {
+          received: true,
+          status: outcome.result,
+          ...(outcome.reason ? { reason: outcome.reason } : {}),
+          ...(outcome.orderStatus ? { order_status: outcome.orderStatus } : {})
+        }
+      };
+    } catch (error) {
+      const isAppError = error instanceof AppError;
+      this.webhookRepo.logEvent({
+        ...logBase, signatureValid: true,
+        result: isAppError ? 'rejected' : 'error',
+        error: error.message
+      });
+      if (this.logger) this.logger.error('yookassa.webhook_failed', { eventId: event, error: error.message });
+      return {
+        statusCode: isAppError ? 400 : 500,
+        body: { received: false, status: isAppError ? 'rejected' : 'error', message: error.message }
+      };
+    }
   }
 
   async handleWebhook({ rawBody, headers = {}, providerName = 'zombiepay' }) {

@@ -172,11 +172,11 @@ export function createApp({ config = createConfig(), db: providedDb, logger = cr
   app.locals.currentUser = null;
   app.locals.csrfToken = '';
   app.locals.indexingEnabled = Boolean(config.indexingEnabled);
-  app.locals.docsPublic = Boolean(config.docsPublic);
   app.locals.deliveryMode = config.deliveryMode;
   app.locals.supportEnabled = Boolean(config.supportEnabled);
   app.locals.appUrl = config.appUrl;
   app.locals.zombiePayUrl = config.zombiePay.url;
+  app.locals.paymentProvider = config.paymentProvider;
 
   app.use(securityHeaders({ config }));
 
@@ -201,6 +201,20 @@ export function createApp({ config = createConfig(), db: providedDb, logger = cr
       rawBody,
       headers: req.headers,
       providerName: 'zombiepay'
+    });
+    res.status(result.statusCode).json(result.body);
+  }));
+
+  // YooKassa notifications are not HMAC-signed: the handler always verifies the payment through the API.
+  app.post('/api/webhooks/yookassa', express.json({
+    limit: '1mb',
+    type: ['application/json', 'application/*+json'],
+    verify: (req, res, buf) => { req.rawBody = buf.toString('utf8'); }
+  }), asyncHandler(async (req, res) => {
+    const rawBody = typeof req.rawBody === 'string' ? req.rawBody : JSON.stringify(req.body || {});
+    const result = await services.paymentService.handleYooKassaNotification({
+      rawBody,
+      headers: req.headers
     });
     res.status(result.statusCode).json(result.body);
   }));
